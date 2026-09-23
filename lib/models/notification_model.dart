@@ -1,0 +1,76 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+/// Where tapping the notification should take the user inside the app.
+class NotificationActionType {
+  static const String none = 'none';
+  static const String product = 'product';
+  static const String offer = 'offer';
+  static const String academy = 'academy';
+}
+
+/// One entry in the client's notification feed. This only ever
+/// represents an actual delivered/deliverable message — never a
+/// recurring campaign's "template" document (those stay `status:
+/// 'active'` in Firestore and are filtered out before reaching this
+/// model, same as a still-`pending` one-time send).
+class NotificationModel {
+  const NotificationModel({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.imageUrl,
+    required this.actionType,
+    required this.actionId,
+    required this.isRead,
+    required this.sentAt,
+  });
+
+  final String id;
+  final String title;
+  final String body;
+  final String? imageUrl;
+  final String actionType;
+  final String? actionId;
+  final bool isRead;
+  final DateTime? sentAt;
+
+  factory NotificationModel.fromFirestore(QueryDocumentSnapshot<Object?> doc) {
+    final data = (doc.data() as Map<String, dynamic>?) ?? const <String, dynamic>{};
+
+    String? stringOrNull(Object? value) {
+      if (value is! String) return null;
+      final trimmed = value.trim();
+      return trimmed.isEmpty ? null : trimmed;
+    }
+
+    // Legacy documents (pre marketing-engine restructuring) carried
+    // `route`/`route_id` instead of `action_type`/`action_id` — mapped
+    // here so old notifications keep working exactly like new ones.
+    String actionType;
+    if (data['action_type'] != null) {
+      actionType = stringOrNull(data['action_type']) ?? NotificationActionType.none;
+    } else {
+      switch (data['route']) {
+        case '/offers':
+          actionType = NotificationActionType.offer;
+          break;
+        case '/product':
+          actionType = NotificationActionType.product;
+          break;
+        default:
+          actionType = NotificationActionType.none;
+      }
+    }
+
+    return NotificationModel(
+      id: doc.id,
+      title: (data['title'] ?? '').toString(),
+      body: (data['body'] ?? data['message'] ?? '').toString(),
+      imageUrl: stringOrNull(data['image_url']),
+      actionType: actionType,
+      actionId: stringOrNull(data['action_id']) ?? stringOrNull(data['route_id']),
+      isRead: data['is_read'] == true,
+      sentAt: data['sent_at'] is Timestamp ? (data['sent_at'] as Timestamp).toDate() : null,
+    );
+  }
+}

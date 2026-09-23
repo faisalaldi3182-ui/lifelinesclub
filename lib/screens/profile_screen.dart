@@ -1,0 +1,444 @@
+import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'quotation_history_screen.dart';
+import 'edit_business_profile_screen.dart';
+import 'agents_screen.dart';
+
+class ProfileScreen extends StatefulWidget {
+  final String userName;
+  final String userRole;
+  final String userPhone;
+  final VoidCallback onLogout;
+
+  const ProfileScreen({
+    super.key,
+    required this.userName,
+    required this.userRole,
+    this.userPhone = '',
+    required this.onLogout,
+  });
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  // ==========================================
+  // ألوان التصميم المطابقة (Dark Neon)
+  // ==========================================
+  final Color bgDark = const Color(0xFF101015);
+  final Color cardDark = const Color(0xFF1A1A24);
+  final Color neonYellow = const Color(0xFFD8FA00);
+  final Color textDim = const Color(0xFF8E8E93);
+
+  Future<void> _contactSupport(BuildContext context) async {
+    const String whatsappNumber = "966532445349";
+    final String message = Uri.encodeComponent('profile.whatsappMessage'.tr());
+    final Uri whatsappUri = Uri.parse(
+      "https://wa.me/$whatsappNumber?text=$message",
+    );
+
+    try {
+      if (!await launchUrl(whatsappUri, mode: LaunchMode.externalApplication)) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('profile.whatsappOpenFailed'.tr())),
+          );
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('profile.whatsappError'.tr())));
+      }
+    }
+  }
+
+  void _showLanguageSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: cardDark,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        bool isArabic = sheetContext.locale.languageCode == 'ar';
+        return Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'profile.chooseLanguage'.tr(),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 20),
+              ListTile(
+                title: Text(
+                  'common.arabic'.tr(),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: isArabic ? Colors.black : Colors.white,
+                  ),
+                ),
+                trailing: isArabic
+                    ? const Icon(Icons.check_circle, color: Colors.black)
+                    : null,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(
+                    color: isArabic
+                        ? neonYellow
+                        : Colors.white.withValues(alpha: 0.1),
+                  ),
+                ),
+                tileColor: isArabic ? neonYellow : Colors.transparent,
+                onTap: () async {
+                  await sheetContext.setLocale(const Locale('ar', 'SA'));
+                  if (context.mounted) Navigator.pop(context);
+                },
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                title: Text(
+                  'common.english'.tr(),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: !isArabic ? Colors.black : Colors.white,
+                  ),
+                ),
+                trailing: !isArabic
+                    ? const Icon(Icons.check_circle, color: Colors.black)
+                    : null,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(
+                    color: !isArabic
+                        ? neonYellow
+                        : Colors.white.withValues(alpha: 0.1),
+                  ),
+                ),
+                tileColor: !isArabic ? neonYellow : Colors.transparent,
+                onTap: () async {
+                  await sheetContext.setLocale(const Locale('en', 'US'));
+                  if (context.mounted) Navigator.pop(context);
+                },
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: bgDark,
+      body: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        // التعديل السحري هنا: 120 من فوق عشان ننزل تحت الهيدر، و 120 من تحت عشان نطلع فوق المنيو
+        padding: const EdgeInsets.fromLTRB(20, 120, 20, 120),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'profile.title'.tr(),
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // ==========================================
+            // كارت البروفايل (Dark Neon)
+            // ==========================================
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: cardDark,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.2),
+                    blurRadius: 15,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: neonYellow, width: 2),
+                    ),
+                    child: CircleAvatar(
+                      radius: 32,
+                      backgroundColor: Colors.white,
+                      child: Text(
+                        widget.userName.isNotEmpty
+                            ? widget.userName[0].toUpperCase()
+                            : 'L',
+                        style: const TextStyle(
+                          color: Colors.black,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.userName,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            widget.userRole == 'car_wash'
+                                ? 'profile.roleBusiness'.tr()
+                                : 'profile.roleCustomer'.tr(),
+                            style: TextStyle(
+                              color: textDim,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 32),
+
+            // ==========================================
+            // إدارة المغسلة (تظهر فقط للشركاء)
+            // ==========================================
+            if (widget.userRole == 'car_wash') ...[
+              Text(
+                'profile.manageCarWash'.tr(),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 14),
+              _buildProfileOption(
+                Icons.storefront_rounded,
+                'profile.businessDataTitle'.tr(),
+                'profile.businessDataSubtitle'.tr(),
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const EditBusinessProfileScreen(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 28),
+            ],
+
+            // ==========================================
+            // المشتريات والطلبات
+            // ==========================================
+            Text(
+              'profile.purchasesOrders'.tr(),
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 14),
+            _buildProfileOption(
+              Icons.receipt_long_rounded,
+              'profile.orderHistoryTitle'.tr(),
+              'profile.orderHistorySubtitle'.tr(),
+              () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => QuotationHistoryScreen(
+                    userName: widget.userName,
+                    userPhone: widget.userPhone.isEmpty
+                        ? 'profile.customerNumberPlaceholder'.tr()
+                        : widget.userPhone,
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 28),
+
+            // ==========================================
+            // الدعم والإعدادات
+            // ==========================================
+            Text(
+              'profile.supportSettings'.tr(),
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 14),
+            _buildProfileOption(
+              Icons.storefront_rounded,
+              'profile.ourAgents'.tr(),
+              'profile.ourAgentsSubtitle'.tr(),
+              () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AgentsScreen()),
+              ),
+            ),
+            _buildProfileOption(
+              Icons.support_agent_rounded,
+              'profile.contactSales'.tr(),
+              'profile.contactSalesSubtitle'.tr(),
+              () => _contactSupport(context),
+            ),
+            _buildProfileOption(
+              Icons.language_rounded,
+              'profile.appLanguage'.tr(),
+              context.locale.languageCode == 'ar'
+                  ? 'common.arabic'.tr()
+                  : 'common.english'.tr(),
+              () => _showLanguageSheet(context),
+            ),
+
+            const SizedBox(height: 16),
+
+            // ==========================================
+            // تسجيل الخروج
+            // ==========================================
+            _buildProfileOption(
+              Icons.logout_rounded,
+              'profile.logout'.tr(),
+              '',
+              widget.onLogout,
+              isLogout: true,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ==========================================
+  // تصميم عناصر القائمة (Dark Neon Style)
+  // ==========================================
+  Widget _buildProfileOption(
+    IconData icon,
+    String title,
+    String subtitle,
+    VoidCallback onTap, {
+    bool isLogout = false,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: cardDark,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isLogout
+              ? Colors.redAccent.withValues(alpha: 0.2)
+              : Colors.white.withValues(alpha: 0.05),
+          width: 1.2,
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 8,
+          ),
+          leading: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: isLogout
+                  ? Colors.redAccent.withValues(alpha: 0.1)
+                  : bgDark,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              icon,
+              color: isLogout ? Colors.redAccent : neonYellow,
+              size: 22,
+            ),
+          ),
+          title: Text(
+            title,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 14.5,
+              color: isLogout ? Colors.redAccent : Colors.white,
+            ),
+          ),
+          subtitle: subtitle.isNotEmpty
+              ? Text(
+                  subtitle,
+                  style: TextStyle(
+                    color: textDim,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                )
+              : null,
+          trailing: isLogout
+              ? null
+              : Icon(
+                  context.locale.languageCode == 'ar'
+                      ? Icons.arrow_back_ios_rounded
+                      : Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: textDim,
+                ),
+          onTap: onTap,
+        ),
+      ),
+    );
+  }
+}

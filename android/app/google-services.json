@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "921958287997",
+    "project_id": "lifelinesclub",
+    "storage_bucket": "lifelinesclub.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:921958287997:android:6e1e3cc4b98a102fccff14",
+        "android_client_info": {
+          "package_name": "com.example.lifeliensclub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyByV5DxPoLwKxpQmQyCOFzqCOUAzu4vFbo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

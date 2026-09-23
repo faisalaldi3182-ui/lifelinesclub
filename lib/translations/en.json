@@ -1,0 +1,12 @@
+{
+  "login_title": "Login / Register",
+  "login_subtitle": "Enter your mobile number to sign in or create a new account",
+  "phone_label": "Phone Number",
+  "send_otp": "Send OTP Code",
+  "verify_otp": "Verify & Login",
+  "complete_profile": "Complete Profile",
+  "name_label": "Name (or Carwash Name)",
+  "customer_role": "Customer (Car Owner)",
+  "carwash_role": "Carwash Owner / Business",
+  "save_btn": "Save & Continue"
+}

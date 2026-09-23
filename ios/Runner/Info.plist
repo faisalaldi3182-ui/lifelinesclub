@@ -75,5 +75,9 @@
         <string>UIInterfaceOrientationLandscapeLeft</string>
         <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
+    <key>NSLocationWhenInUseUsageDescription</key>
+<string>نحتاج للوصول إلى موقعك لتسهيل ربط نشاطك التجاري بالمغاسل ومحلات زينة السيارات القريبة منك.</string>
+<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+<string>نحتاج للوصول إلى موقعك لتسهيل ربط نشاطك التجاري بالمغاسل ومحلات زينة السيارات القريبة منك.</string>
 </dict>
 </plist>

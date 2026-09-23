@@ -213,7 +213,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _launchWhatsAppSupport() async {
     final Uri whatsappUri = Uri.parse(
-      "https://wa.me/966532445349?text=${Uri.encodeComponent('home.whatsappMessage'.tr())}",
+      "https://wa.me/966545777418?text=${Uri.encodeComponent('home.whatsappMessage'.tr())}",
     );
     try {
       await launchUrl(whatsappUri, mode: LaunchMode.externalApplication);
@@ -1214,7 +1214,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   : 'home.navCarwash'.tr(),
             ),
             _buildNavItem(2, Icons.school_rounded, 'home.navAcademy'.tr()),
-            _buildNavItem(3, Icons.store_mall_directory_rounded, 'home.navAgents'.tr()),
+            _buildNavItem(
+              3,
+              Icons.store_mall_directory_rounded,
+              'home.navAgents'.tr(),
+            ),
             _buildNavItem(4, Icons.person_rounded, 'home.navProfile'.tr()),
           ],
         ),

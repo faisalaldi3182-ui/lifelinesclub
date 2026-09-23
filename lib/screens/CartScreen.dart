@@ -87,7 +87,7 @@ class _CartScreenState extends State<CartScreen> {
       message += "ـــــــــــــــــــــــــــــــــــــــــــــــــ\n";
       message += "في انتظار عرض السعر، وشكراً لكم.";
 
-      const String whatsappNumber = "966532445349";
+      const String whatsappNumber = "966545777418";
       final Uri whatsappUri = Uri.parse(
         "https://wa.me/$whatsappNumber?text=${Uri.encodeComponent(message)}",
       );

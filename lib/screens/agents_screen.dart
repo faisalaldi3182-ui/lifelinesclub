@@ -13,7 +13,7 @@ import '../models/agent_model.dart';
 // الثوابت والألوان (Constants & Colors)
 // ==========================================
 const LatLng _defaultMapCenter = LatLng(24.7136, 46.6753);
-const String _lifelinesWhatsappNumber = '966532445349';
+const String _lifelinesWhatsappNumber = '966545777418';
 
 class _AgentColors {
   static const Color bgColor = Color(0xFF0A0710);

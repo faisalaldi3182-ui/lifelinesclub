@@ -26,6 +26,15 @@ Future<void> _forceArabicDefaultOnce() async {
   await prefs.setBool(migrationFlagKey, true);
 }
 
+/// معالج رسائل الخلفية/الإغلاق. top-level ومعلَّم كـ entry-point لأنه
+/// يعمل في isolate منفصل ولا يشارك حالة التطبيق.
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  // الـ isolate منفصل: يجب تهيئة Firebase من جديد قبل أي استخدام له.
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await PushNotificationService.showBackgroundNotification(message);
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _forceArabicDefaultOnce();
@@ -33,7 +42,18 @@ void main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   // معالج رسائل FCM في الخلفية — يجب تسجيله قبل runApp مباشرة
-  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+
+  final FirebaseMessaging messaging = FirebaseMessaging.instance;
+  // طلب الإذن فور فتح التطبيق (أندرويد 13+ و iOS)
+  await messaging.requestPermission(alert: true, badge: true, sound: true);
+  // iOS: إظهار الإشعار (Alert/Badge/Sound) حتى والتطبيق مفتوح
+  await messaging.setForegroundNotificationPresentationOptions(
+    alert: true,
+    badge: true,
+    sound: true,
+  );
+
   // إشعارات محلية تظهر الرسالة أثناء فتح التطبيق (foreground)
   await PushNotificationService.initialize();
 

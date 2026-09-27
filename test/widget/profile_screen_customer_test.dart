@@ -20,7 +20,8 @@ void main() {
 
     expect(find.text('My Account'), findsOneWidget);
     expect(find.text('Sara'), findsOneWidget);
-    expect(find.text('Customer Account'), findsOneWidget);
+    // بدون completedOrders (افتراضياً 0) يظهر لقب "عضو جديد"
+    expect(find.text('New Member'), findsOneWidget);
     expect(find.text('Manage Car Wash'), findsNothing);
   });
 }

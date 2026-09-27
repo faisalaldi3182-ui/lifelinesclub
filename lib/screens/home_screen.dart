@@ -7,10 +7,12 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/loyalty_utils.dart';
 import '../core/notification_local_store.dart';
 import '../core/push_notification_service.dart';
 import '../models/product_model.dart';
 import '../widgets/dynamic_banner_slider.dart';
+import '../widgets/loyalty_title_badge.dart';
 import 'admin/admin_dashboard_screen.dart';
 import 'admin/admin_guard.dart';
 
@@ -37,9 +39,17 @@ class _HomeScreenState extends State<HomeScreen> {
   String userName = 'home.loadingUser'.tr();
   String userRole = 'customer';
   double walletBalance = 0.0;
+  // يُحدَّث من Cloud Function فقط — التطبيق يقرأه لحساب اللقب
+  int completedOrders = 0;
+  int loyaltyPoints = 0;
 
   bool isLoading = true;
   int _currentIndex = 0;
+
+  // الاستماع لمستند المستخدم مباشرة حتى تظهر النقاط/الرصيد/اللقب فور
+  // تغيّرها (بعد تقييم طلب، شحن المحفظة، أو اكتمال طلب من Cloud Function)
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userDocSub;
+  bool _userSessionInitialized = false;
 
   int _unreadNotificationsCount = 0;
   StreamSubscription<QuerySnapshot>? _notificationsSub;
@@ -76,6 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _pageController.dispose();
     _notificationsSub?.cancel();
+    _userDocSub?.cancel();
     PushNotificationService.pendingRoute.removeListener(_handlePendingRoute);
     super.dispose();
   }
@@ -84,39 +95,57 @@ class _HomeScreenState extends State<HomeScreen> {
   // LOGIC SECTION
   // ============================================================
 
-  Future<void> _fetchUserData() async {
+  void _fetchUserData() {
     if (user == null) {
       if (mounted) setState(() => isLoading = false);
       return;
     }
+    _userDocSub?.cancel();
+    _userDocSub = FirebaseFirestore.instance
+        .collection('users')
+        .doc(user!.uid)
+        .snapshots()
+        .listen(
+          (userDoc) {
+            if (!mounted || !userDoc.exists) return;
+            final data = userDoc.data();
+            setState(() {
+              userName = data?['name'] ?? 'home.defaultUserName'.tr();
+              userRole = data?['role'] ?? 'customer';
+              walletBalance = (data?['wallet_balance'] ?? 0).toDouble();
+              completedOrders = readCount(data?['completed_orders']);
+              loyaltyPoints = readCount(data?['loyalty_points']);
+              isLoading = false;
+            });
+
+            // إعدادات الجلسة تُنفَّذ مرة واحدة فقط، لا مع كل تحديث للمستند
+            if (!_userSessionInitialized) {
+              _userSessionInitialized = true;
+              _setupNotifications(userRole);
+              _refreshNotificationBadgeState();
+              PushNotificationService.syncTokenForUser(user!.uid);
+            }
+          },
+          onError: (_) {
+            if (mounted) setState(() => isLoading = false);
+          },
+        );
+  }
+
+  /// السحب للتحديث: قراءة من السيرفر مباشرة، والـ listener يعكس النتيجة.
+  Future<void> _refreshUserData() async {
+    if (user == null) return;
     try {
-      final DocumentSnapshot userDoc = await FirebaseFirestore.instance
+      await FirebaseFirestore.instance
           .collection('users')
           .doc(user!.uid)
-          .get();
-      if (!mounted) return;
-      if (userDoc.exists) {
-        final data = userDoc.data() as Map<String, dynamic>?;
-        setState(() {
-          userName = data?['name'] ?? 'home.defaultUserName'.tr();
-          userRole = data?['role'] ?? 'customer';
-          walletBalance = (data?['wallet_balance'] ?? 0).toDouble();
-          isLoading = false;
-        });
-        _setupNotifications(userRole);
-        _refreshNotificationBadgeState();
-        PushNotificationService.syncTokenForUser(user!.uid);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => isLoading = false);
-    }
+          .get(const GetOptions(source: Source.server));
+    } catch (_) {}
   }
 
   Future<void> _setupNotifications(String role) async {
     try {
       final FirebaseMessaging messaging = FirebaseMessaging.instance;
-      await messaging.requestPermission(alert: true, badge: true, sound: true);
       await messaging.subscribeToTopic('all');
       if (role == 'car_wash') {
         await messaging.subscribeToTopic('car_wash');
@@ -208,7 +237,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context,
       MaterialPageRoute(builder: (context) => const WalletScreen()),
     );
-    _fetchUserData();
+    // لا حاجة لإعادة الجلب: _userDocSub يلتقط تغيّر الرصيد تلقائياً
   }
 
   Future<void> _launchWhatsAppSupport() async {
@@ -306,6 +335,9 @@ class _HomeScreenState extends State<HomeScreen> {
         userName: userName,
         userRole: userRole,
         userPhone: user?.phoneNumber ?? '',
+        completedOrders: completedOrders,
+        walletBalance: walletBalance,
+        loyaltyPoints: loyaltyPoints,
         onLogout: _logout,
       ),
     ];
@@ -555,7 +587,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return RefreshIndicator(
       color: bgColor,
       backgroundColor: neonColor,
-      onRefresh: _fetchUserData,
+      onRefresh: _refreshUserData,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(
           parent: BouncingScrollPhysics(),
@@ -564,7 +596,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            FadeInUp(delay: 100, child: _buildWelcomeHeader(isCarWash)),
+            FadeInUp(delay: 100, child: _buildWelcomeHeader()),
             const SizedBox(height: 24),
             FadeInUp(delay: 200, child: _buildPointsWalletCard(isCarWash)),
             const SizedBox(height: 24),
@@ -779,48 +811,37 @@ class _HomeScreenState extends State<HomeScreen> {
   // ============================================================
   // WIDGETS
   // ============================================================
-  Widget _buildWelcomeHeader(bool isCarWash) {
+  Widget _buildWelcomeHeader() {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'home.welcomeBack'.tr(),
-              style: TextStyle(color: textGrey, fontSize: 13),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '$userName 👋',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: neonColor.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: neonColor.withValues(alpha: 0.3)),
-          ),
-          child: Row(
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.workspace_premium_rounded, color: neonColor, size: 18),
-              const SizedBox(width: 6),
               Text(
-                isCarWash ? 'home.badgePartner'.tr() : 'home.badgeMember'.tr(),
-                style: TextStyle(
-                  color: neonColor,
-                  fontSize: 11,
+                'home.welcomeBack'.tr(),
+                style: TextStyle(color: textGrey, fontSize: 13),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '$userName 👋',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 24,
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        // Flexible يسمح للبادج بالانكماش (مع ellipsis) بدل حدوث Overflow
+        Flexible(
+          child: LoyaltyTitleBadge(
+            completedOrders: completedOrders,
+            color: neonColor,
           ),
         ),
       ],

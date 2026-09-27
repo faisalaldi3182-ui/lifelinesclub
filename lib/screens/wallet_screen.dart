@@ -89,9 +89,11 @@ class _WalletScreenState extends State<WalletScreen> {
           'used_at': FieldValue.serverTimestamp(),
         });
 
-        // 2. إضافة الرصيد
+        // 2. إضافة الرصيد. last_redeemed_coupon يخبر قواعد Firestore أي
+        // كوبون تتحقق منه (عبر getAfter) قبل قبول زيادة الرصيد.
         transaction.set(userDocRef, {
           'wallet_balance': currentBalance + discountAmount,
+          'last_redeemed_coupon': couponDocRef.id,
         }, SetOptions(merge: true));
 
         // 3. تسجيل العملية

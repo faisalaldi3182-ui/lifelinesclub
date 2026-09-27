@@ -9,14 +9,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// معالج رسائل الـ FCM أثناء إغلاق التطبيق أو عمله بالخلفية.
-/// يجب أن تبقى دالة top-level (وليست داخل أي كلاس) لأن Flutter يستدعيها
-/// من isolate منفصل.
-@pragma('vm:entry-point')
-Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  debugPrint('📩 [Background] FCM message received: ${message.messageId}');
-}
-
 /// وجهة تنقّل مؤجّلة استُخرجت من ضغطة المستخدم على إشعار (foreground أو
 /// background أو حتى من حالة إغلاق كامل). الشاشة الرئيسية هي من يستهلكها
 /// فعلياً عبر [PushNotificationService.pendingRoute] لأنها الوحيدة التي
@@ -144,6 +136,51 @@ class PushNotificationService {
     } catch (e) {
       debugPrint('❌ Failed to write FCM token for $uid: $e');
     }
+  }
+
+  /// للرسائل data-only في الخلفية/الإغلاق. رسائل `notification` يعرضها
+  /// النظام تلقائياً، فنتجنب تكرارها هنا.
+  static Future<void> showBackgroundNotification(RemoteMessage message) async {
+    if (message.notification != null) return;
+
+    final String? title = message.data['title'] as String?;
+    final String? body = message.data['body'] as String?;
+    if (title == null && body == null) return;
+
+    // الـ isolate جديد: أنشئ القناة وهيّئ البلجن قبل العرض
+    await _localNotifications.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('@drawable/ic_notification'),
+        iOS: DarwinInitializationSettings(),
+      ),
+    );
+    await _localNotifications
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.createNotificationChannel(_androidChannel);
+
+    await _localNotifications.show(
+      id: message.hashCode,
+      title: title,
+      body: body,
+      payload: message.data.isEmpty ? null : jsonEncode(message.data),
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          _androidChannel.id,
+          _androidChannel.name,
+          channelDescription: _androidChannel.description,
+          importance: Importance.max,
+          priority: Priority.high,
+          icon: '@drawable/ic_notification',
+        ),
+        iOS: const DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
+        ),
+      ),
+    );
   }
 
   static void _onLocalNotificationTapped(NotificationResponse response) {

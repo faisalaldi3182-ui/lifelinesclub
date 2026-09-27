@@ -4,11 +4,15 @@ import 'package:url_launcher/url_launcher.dart';
 import 'quotation_history_screen.dart';
 import 'edit_business_profile_screen.dart';
 import 'agents_screen.dart';
+import '../widgets/loyalty_title_badge.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String userName;
   final String userRole;
   final String userPhone;
+  final int completedOrders;
+  final double walletBalance;
+  final int loyaltyPoints;
   final VoidCallback onLogout;
 
   const ProfileScreen({
@@ -16,6 +20,9 @@ class ProfileScreen extends StatefulWidget {
     required this.userName,
     required this.userRole,
     this.userPhone = '',
+    this.completedOrders = 0,
+    this.walletBalance = 0,
+    this.loyaltyPoints = 0,
     required this.onLogout,
   });
 
@@ -223,24 +230,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 6),
-                        Container(
+                        // اللقب الديناميكي بدل شارة نوع الحساب الثابتة
+                        LoyaltyTitleBadge(
+                          completedOrders: widget.completedOrders,
+                          color: neonYellow,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            widget.userRole == 'car_wash'
-                                ? 'profile.roleBusiness'.tr()
-                                : 'profile.roleCustomer'.tr(),
-                            style: TextStyle(
-                              color: textDim,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            vertical: 5,
                           ),
                         ),
                       ],
@@ -248,6 +244,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: 14),
+
+            // ==========================================
+            // الرصيد المالي ونقاط الولاء
+            // ==========================================
+            Row(
+              children: [
+                Expanded(
+                  child: _buildBalanceTile(
+                    icon: Icons.account_balance_wallet_rounded,
+                    label: 'profile.walletBalanceLabel'.tr(),
+                    value: 'profile.walletBalanceValue'.tr(
+                      namedArgs: {
+                        'amount': widget.walletBalance.toStringAsFixed(2),
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildBalanceTile(
+                    icon: Icons.stars_rounded,
+                    label: 'profile.loyaltyPointsLabel'.tr(),
+                    value: 'profile.loyaltyPointsValue'.tr(
+                      namedArgs: {'points': '${widget.loyaltyPoints}'},
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 32),
 
@@ -359,6 +385,69 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  // ==========================================
+  // كارت صغير لعرض رصيد (مالي أو نقاط)
+  // ==========================================
+  Widget _buildBalanceTile({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cardDark,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: neonYellow.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: neonYellow, size: 20),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: textDim,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                // FittedBox يصغّر الرقم الطويل بدل قصّه أو حدوث Overflow
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

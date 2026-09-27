@@ -3,6 +3,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/loyalty_utils.dart';
+import '../widgets/rate_order_sheet.dart';
 
 class QuotationHistoryScreen extends StatelessWidget {
   final String userName;
@@ -74,6 +76,30 @@ class QuotationHistoryScreen extends StatelessWidget {
           SnackBar(content: Text('quotationHistory.whatsappError'.tr())),
         );
       }
+    }
+  }
+
+  Future<void> _openRateSheet(
+    BuildContext context,
+    String orderDocId,
+    String orderShortId,
+  ) async {
+    final bool? rated = await showRateOrderSheet(
+      context,
+      orderDocId: orderDocId,
+      orderShortId: orderShortId,
+    );
+    if (rated == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'rateOrder.success'.tr(
+              namedArgs: {'points': '$reviewRewardPoints'},
+            ),
+          ),
+          backgroundColor: Colors.green,
+        ),
+      );
     }
   }
 
@@ -185,6 +211,8 @@ class QuotationHistoryScreen extends StatelessWidget {
                       orderData['total_amount']?.toString() ?? '0',
                     );
                     final status = orderData['status'] ?? 'قيد المعالجة';
+                    final bool isCompleted = isOrderCompleted(status);
+                    final bool isReviewed = orderData['is_reviewed'] == true;
 
                     String formattedDate = 'quotationHistory.recentDate'.tr();
                     if (orderData['created_at'] != null) {
@@ -345,6 +373,75 @@ class QuotationHistoryScreen extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 16),
+                          // ==========================================
+                          // تقييم الخدمة (للطلبات المكتملة فقط)
+                          // ==========================================
+                          if (isCompleted && !isReviewed) ...[
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: () => _openRateSheet(
+                                  context,
+                                  orderDoc.id,
+                                  orderId,
+                                ),
+                                icon: Icon(
+                                  Icons.star_rounded,
+                                  color: neonYellow,
+                                  size: 20,
+                                ),
+                                label: Text(
+                                  'rateOrder.rateButton'.tr(
+                                    namedArgs: {
+                                      'points': '$reviewRewardPoints',
+                                    },
+                                  ),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: neonYellow,
+                                  side: BorderSide(
+                                    color: neonYellow.withValues(alpha: 0.6),
+                                    width: 1.5,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                          ] else if (isCompleted && isReviewed) ...[
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.check_circle_rounded,
+                                  color: Colors.greenAccent,
+                                  size: 16,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    'rateOrder.alreadyReviewedLabel'.tr(),
+                                    style: const TextStyle(
+                                      color: Colors.greenAccent,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                          ],
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton.icon(

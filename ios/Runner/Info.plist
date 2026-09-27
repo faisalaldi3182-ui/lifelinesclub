@@ -39,7 +39,9 @@
     <key>NSLocationAlwaysUsageDescription</key>
     <string>نحتاج للوصول إلى موقعك لتسهيل ربط نشاطك التجاري بالمغاسل ومحلات زينة السيارات القريبة منك.</string>
 
-    <!-- رابط العودة الخاص بـ Firebase للتحقق من رقم الهاتف -->
+    <!-- روابط العودة الخاصة بـ Firebase للتحقق من رقم الهاتف:
+         1) REVERSED_CLIENT_ID من GoogleService-Info.plist
+         2) Encoded App ID = "app-" + GOOGLE_APP_ID مع استبدال ":" بـ "-" -->
     <key>CFBundleURLTypes</key>
     <array>
         <dict>
@@ -48,6 +50,7 @@
             <key>CFBundleURLSchemes</key>
             <array>
                 <string>com.googleusercontent.apps.921958287997-o65q0uukda1btajsdrqggsno2aoaj10q</string>
+                <string>app-1-921958287997-ios-cef459cab8f867aeccff14</string>
             </array>
         </dict>
     </array>

@@ -12,7 +12,20 @@
           "package_name": "com.example.lifeliensclub"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "921958287997-lfhrp8q414ik7gg7b6ejs0r3le31648l.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.lifeliensclub",
+            "certificate_hash": "0b21f48b590b634ce56228f1544af4e5d5c46001"
+          }
+        },
+        {
+          "client_id": "921958287997-hpohft61uen5jtbe910mc6jsj11njaeq.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyByV5DxPoLwKxpQmQyCOFzqCOUAzu4vFbo"
@@ -20,7 +33,63 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "921958287997-hpohft61uen5jtbe910mc6jsj11njaeq.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "921958287997-7a5kvaeoq1d0d0ep1rn7eput50can5a1.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.lifeliensclub"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:921958287997:android:ce1dbbb704db598bccff14",
+        "android_client_info": {
+          "package_name": "com.lifelinesclub.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "921958287997-f9k24bum12jrtsr7c9vgli39jjun3kvg.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.lifelinesclub.app",
+            "certificate_hash": "0b21f48b590b634ce56228f1544af4e5d5c46001"
+          }
+        },
+        {
+          "client_id": "921958287997-hpohft61uen5jtbe910mc6jsj11njaeq.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyByV5DxPoLwKxpQmQyCOFzqCOUAzu4vFbo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "921958287997-hpohft61uen5jtbe910mc6jsj11njaeq.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "921958287997-7a5kvaeoq1d0d0ep1rn7eput50can5a1.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.lifeliensclub"
+              }
+            }
+          ]
         }
       }
     }

@@ -51,18 +51,20 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyByV5DxPoLwKxpQmQyCOFzqCOUAzu4vFbo',
-    appId: '1:921958287997:android:6e1e3cc4b98a102fccff14',
+    appId: '1:921958287997:android:ce1dbbb704db598bccff14',
     messagingSenderId: '921958287997',
     projectId: 'lifelinesclub',
     storageBucket: 'lifelinesclub.firebasestorage.app',
   );
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyAPpBo2WpvQXU9ShVGZ63VmjM9FtvMhxOU',
-    appId: '1:921958287997:ios:6101b21ba946b59cccff14',
+    appId: '1:921958287997:ios:cef459cab8f867aeccff14',
     messagingSenderId: '921958287997',
     projectId: 'lifelinesclub',
     storageBucket: 'lifelinesclub.firebasestorage.app',
-    iosBundleId: 'com.example.lifeliensclub',
+    androidClientId: '921958287997-f9k24bum12jrtsr7c9vgli39jjun3kvg.apps.googleusercontent.com',
+    iosClientId: '921958287997-o65q0uukda1btajsdrqggsno2aoaj10q.apps.googleusercontent.com',
+    iosBundleId: 'com.lifelinesclub.app',
   );
   static const FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyAPpBo2WpvQXU9ShVGZ63VmjM9FtvMhxOU',

@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/home_layout.dart';
 import '../models/agent_model.dart';
 
 // ==========================================
@@ -27,7 +28,12 @@ class _AgentColors {
 // الشاشة الرئيسية
 // ==========================================
 class AgentsScreen extends StatefulWidget {
-  const AgentsScreen({super.key});
+  /// `true` عند عرضها كتبويب داخل الشاشة الرئيسية: بدون AppBar خاص، ويبدأ
+  /// المحتوى أسفل الهيدر الرئيسي. `false` كصفحة مستقلة (من شاشة حسابي) مع
+  /// AppBar وزر رجوع.
+  final bool isHomeTab;
+
+  const AgentsScreen({super.key, this.isHomeTab = false});
 
   @override
   State<AgentsScreen> createState() => _AgentsScreenState();
@@ -284,20 +290,23 @@ class _AgentsScreenState extends State<AgentsScreen> {
 
     return Scaffold(
       backgroundColor: _AgentColors.bgColor,
-      appBar: AppBar(
-        backgroundColor: _AgentColors.bgColor,
-        elevation: 0,
-        centerTitle: true,
-        iconTheme: const IconThemeData(color: _AgentColors.neonColor),
-        title: Text(
-          'agents.title'.tr(),
-          style: const TextStyle(
-            fontWeight: FontWeight.w900,
-            fontSize: 18,
-            color: Colors.white,
-          ),
-        ),
-      ),
+      // كتبويب في الرئيسية: الهيدر الرئيسي يحل محل الـ AppBar
+      appBar: widget.isHomeTab
+          ? null
+          : AppBar(
+              backgroundColor: _AgentColors.bgColor,
+              elevation: 0,
+              centerTitle: true,
+              iconTheme: const IconThemeData(color: _AgentColors.neonColor),
+              title: Text(
+                'agents.title'.tr(),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 18,
+                  color: Colors.white,
+                ),
+              ),
+            ),
       body: StreamBuilder<List<AgentModel>>(
         stream: _agentsStream,
         builder: (context, snapshot) {
@@ -345,7 +354,12 @@ class _AgentsScreenState extends State<AgentsScreen> {
 
   Widget _buildViewToggle() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        widget.isHomeTab ? homeTabContentTop(context) : 14,
+        20,
+        10,
+      ),
       child: Container(
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(

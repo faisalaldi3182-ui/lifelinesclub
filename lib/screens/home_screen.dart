@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/home_layout.dart';
 import '../core/loyalty_utils.dart';
 import '../core/notification_local_store.dart';
 import '../core/push_notification_service.dart';
@@ -73,6 +73,10 @@ class _HomeScreenState extends State<HomeScreen> {
   final Color textGrey = const Color(0xFF9E9CA7);
   final Color purpleGlow = const Color(0xFF6C22A6);
 
+  // ارتفاع الهيدر المخصص (الشعار + الأيقونات) بدون شريط الحالة. مصدر واحد
+  // يستخدمه الـ AppBar وإزاحة المحتوى معاً حتى لا يختلفا أبداً.
+  static const double _headerHeight = 76;
+
   @override
   void initState() {
     super.initState();
@@ -121,7 +125,7 @@ class _HomeScreenState extends State<HomeScreen> {
             // إعدادات الجلسة تُنفَّذ مرة واحدة فقط، لا مع كل تحديث للمستند
             if (!_userSessionInitialized) {
               _userSessionInitialized = true;
-              _setupNotifications(userRole);
+              PushNotificationService.subscribeToRoleTopics(userRole);
               _refreshNotificationBadgeState();
               PushNotificationService.syncTokenForUser(user!.uid);
             }
@@ -141,22 +145,6 @@ class _HomeScreenState extends State<HomeScreen> {
           .doc(user!.uid)
           .get(const GetOptions(source: Source.server));
     } catch (_) {}
-  }
-
-  Future<void> _setupNotifications(String role) async {
-    try {
-      final FirebaseMessaging messaging = FirebaseMessaging.instance;
-      await messaging.subscribeToTopic('all');
-      if (role == 'car_wash') {
-        await messaging.subscribeToTopic('car_wash');
-        await messaging.unsubscribeFromTopic('customer');
-      } else {
-        await messaging.subscribeToTopic('customer');
-        await messaging.unsubscribeFromTopic('car_wash');
-      }
-    } catch (e) {
-      debugPrint('Error: $e');
-    }
   }
 
   Future<void> _refreshNotificationBadgeState() async {
@@ -328,9 +316,10 @@ class _HomeScreenState extends State<HomeScreen> {
         userPhone: user?.phoneNumber ?? '',
         userRole: userRole,
         initialProductId: productIdForThisBuild,
+        isHomeTab: true,
       ),
-      const EducationScreen(),
-      const AgentsScreen(),
+      const EducationScreen(isHomeTab: true),
+      const AgentsScreen(isHomeTab: true),
       ProfileScreen(
         userName: userName,
         userRole: userRole,
@@ -402,7 +391,7 @@ class _HomeScreenState extends State<HomeScreen> {
         extendBody: true,
         extendBodyBehindAppBar: true,
         appBar: PreferredSize(
-          preferredSize: const Size.fromHeight(76),
+          preferredSize: const Size.fromHeight(_headerHeight),
           child: AppBar(
             // شفافية 90% بدل التغبيش المكلف (BackdropFilter) لمنع اللاج
             backgroundColor: bgColor.withValues(alpha: 0.90),
@@ -584,15 +573,31 @@ class _HomeScreenState extends State<HomeScreen> {
   // ============================================================
   Widget _buildHomeBodyContent() {
     final bool isCarWash = userRole == 'car_wash';
+
+    // نهاية الهيدر الفعلية على الشاشة = شريط الحالة + ارتفاع الهيدر.
+    // `context` هنا هو context الشاشة (فوق الـ Scaffold)، لذا padding.top فيه
+    // = شريط الحالة فقط، ونضيف ارتفاع الهيدر صراحةً.
+    final double headerBottom =
+        MediaQuery.paddingOf(context).top + _headerHeight;
+
     return RefreshIndicator(
       color: bgColor,
       backgroundColor: neonColor,
+      // مؤشر السحب للتحديث يظهر أسفل الهيدر لا خلفه
+      edgeOffset: headerBottom,
       onRefresh: _refreshUserData,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(
           parent: BouncingScrollPhysics(),
         ),
-        padding: const EdgeInsets.fromLTRB(20, 110, 20, 100),
+        // المحتوى يبدأ بعد الهيدر بالكامل، ويبقى extendBodyBehindAppBar
+        // مفعّلاً فيمر المحتوى خلف الهيدر الشفاف أثناء التمرير.
+        padding: EdgeInsets.fromLTRB(
+          20,
+          headerBottom + homeContentGapBelowHeader,
+          20,
+          100,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

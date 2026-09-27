@@ -61,6 +61,9 @@ class PushNotificationService {
 
   static bool _initialized = false;
 
+  /// آخر دور اشتركنا في Topics الخاصة به — يُعاد الاشتراك عند تجدد التوكن.
+  static String? _subscribedRole;
+
   static Future<void> initialize() async {
     if (_initialized) return;
     _initialized = true;
@@ -106,10 +109,58 @@ class PushNotificationService {
     // توكن الجهاز يتغيّر أحياناً (إعادة تثبيت، مسح بيانات التطبيق...) —
     // إن كان هناك مستخدم مسجّل دخوله حالياً حين يحدث ذلك، أعد المزامنة
     // فوراً حتى لا يبقى مستهدَفاً بتوكن قديم غير صالح.
+    // على iOS هذا يحدث أيضاً عندما يصل APNs token متأخراً بعد فشل أول
+    // محاولة، فنعيد الاشتراك في الـ Topics هنا كذلك.
     FirebaseMessaging.instance.onTokenRefresh.listen((token) {
       final String? uid = FirebaseAuth.instance.currentUser?.uid;
       if (uid != null) _writeToken(uid, token);
+      final String? role = _subscribedRole;
+      if (role != null) subscribeToRoleTopics(role);
     });
+  }
+
+  /// iOS: فايربيز لا يستطيع إصدار توكن FCM ولا الاشتراك في Topics قبل أن
+  /// يصل APNs token من أبل — ويصل أحياناً بعد لحظات من تشغيل التطبيق.
+  /// بدون هذا الانتظار يفشل getToken/subscribeToTopic بصمت، فلا يصل للجهاز
+  /// أي إشعار مرسل لـ Topic أو لتوكنه.
+  static Future<bool> _ensureApnsToken() async {
+    if (!Platform.isIOS) return true;
+
+    const int maxAttempts = 10;
+    for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+      final String? apnsToken = await FirebaseMessaging.instance.getAPNSToken();
+      if (apnsToken != null) {
+        debugPrint('🍏 APNs token ready (attempt $attempt)');
+        return true;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    debugPrint(
+      '⚠️ APNs token not available — check Push Notifications capability '
+      '(aps-environment) and that notification permission was granted.',
+    );
+    return false;
+  }
+
+  /// الاشتراك في Topics الإشعارات حسب دور المستخدم (all + الدور).
+  static Future<void> subscribeToRoleTopics(String role) async {
+    _subscribedRole = role;
+    if (!await _ensureApnsToken()) return; // سيُعاد عبر onTokenRefresh
+
+    try {
+      final FirebaseMessaging messaging = FirebaseMessaging.instance;
+      await messaging.subscribeToTopic('all');
+      if (role == 'car_wash') {
+        await messaging.subscribeToTopic('car_wash');
+        await messaging.unsubscribeFromTopic('customer');
+      } else {
+        await messaging.subscribeToTopic('customer');
+        await messaging.unsubscribeFromTopic('car_wash');
+      }
+      debugPrint('✅ Subscribed to topics: all + $role');
+    } catch (e) {
+      debugPrint('❌ Failed to subscribe to notification topics: $e');
+    }
   }
 
   /// يحفظ توكن FCM الحالي + وقت آخر نشاط في `users/{uid}` — هذا ما يجعل
@@ -118,8 +169,10 @@ class PushNotificationService {
   /// محددين بدون توكن مخزَّن لكل واحد منهم. يُستدعى من الشاشة الرئيسية
   /// بمجرد التأكد من هوية المستخدم بعد تسجيل الدخول.
   static Future<void> syncTokenForUser(String uid) async {
+    if (!await _ensureApnsToken()) return; // سيُعاد عبر onTokenRefresh
     try {
       final String? token = await FirebaseMessaging.instance.getToken();
+      debugPrint('🔑 FCM token: $token');
       await _writeToken(uid, token);
     } catch (e) {
       debugPrint('❌ Failed to sync FCM token for $uid: $e');
@@ -266,11 +319,15 @@ class PushNotificationService {
   static Future<String?> _downloadToTempFile(String imageUrl) async {
     try {
       final HttpClient client = HttpClient();
-      final HttpClientRequest request = await client.getUrl(Uri.parse(imageUrl));
+      final HttpClientRequest request = await client.getUrl(
+        Uri.parse(imageUrl),
+      );
       final HttpClientResponse response = await request.close();
       if (response.statusCode != 200) return null;
 
-      final List<int> bytes = await consolidateHttpClientResponseBytes(response);
+      final List<int> bytes = await consolidateHttpClientResponseBytes(
+        response,
+      );
       final Directory tempDir = await getTemporaryDirectory();
       final String extension = imageUrl.split('.').last.split('?').first;
       final File file = File(

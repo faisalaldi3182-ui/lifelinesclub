@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/home_layout.dart';
 import '../models/offer_rule_model.dart';
 import '../models/product_model.dart';
 import '../widgets/dynamic_banner_slider.dart';
@@ -13,12 +14,17 @@ class ProductsScreen extends StatefulWidget {
   final String userRole;
   final String? initialProductId;
 
+  /// `true` عند عرضها كتبويب داخل الشاشة الرئيسية: بدون AppBar خاص (الهيدر
+  /// الرئيسي يغطي مكانه) وزر السلة ينتقل لصف البحث. `false` كصفحة مستقلة.
+  final bool isHomeTab;
+
   const ProductsScreen({
     super.key,
     this.userName = 'عميل لايف لاينز',
     this.userPhone = 'رقم غير مسجل',
     this.userRole = 'customer',
     this.initialProductId,
+    this.isHomeTab = false,
   });
 
   @override
@@ -85,7 +91,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
       );
   }
 
-  void _openCartScreen(List<ProductModel> allProducts, List<OfferRuleModel> offerRules) {
+  void _openCartScreen(
+    List<ProductModel> allProducts,
+    List<OfferRuleModel> offerRules,
+  ) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -339,6 +348,67 @@ class _ProductsScreenState extends State<ProductsScreen> {
     );
   }
 
+  /// زر السلة مع عدّاد المنتجات — يُعرض في الـ AppBar (صفحة مستقلة) أو في
+  /// صف البحث (تبويب في الرئيسية).
+  Widget _buildCartButton(int totalItems) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: _productsStream,
+      builder: (context, snapshot) {
+        final docs = snapshot.data?.docs ?? [];
+        final List<ProductModel> allProducts = docs.map((doc) {
+          return ProductModel.fromFirestore(
+            doc.id,
+            doc.data() as Map<String, dynamic>,
+          );
+        }).toList();
+
+        return StreamBuilder<QuerySnapshot>(
+          stream: _offerRulesStream,
+          builder: (context, offerRulesSnapshot) {
+            final List<OfferRuleModel> offerRules =
+                (offerRulesSnapshot.data?.docs ?? [])
+                    .map(OfferRuleModel.fromFirestore)
+                    .toList();
+
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                IconButton(
+                  icon: Icon(
+                    Icons.shopping_cart_outlined,
+                    color: neonYellow,
+                    size: 26,
+                  ),
+                  onPressed: () => _openCartScreen(allProducts, offerRules),
+                ),
+                if (totalItems > 0)
+                  Positioned(
+                    right: 6,
+                    top: 6,
+                    child: Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: const BoxDecoration(
+                        color: Colors.redAccent,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '$totalItems',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     int totalItems = _cart.values.fold(0, (sum, item) => sum + item);
@@ -346,79 +416,24 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
     return Scaffold(
       backgroundColor: bgDark,
-      appBar: AppBar(
-        title: Text(
-          'products.title'.tr(),
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 22,
-            color: Colors.white,
-          ),
-        ),
-        backgroundColor: bgDark,
-        elevation: 0,
-        centerTitle: false,
-        automaticallyImplyLeading: false,
-        actions: [
-          StreamBuilder<QuerySnapshot>(
-            stream: _productsStream,
-            builder: (context, snapshot) {
-              final docs = snapshot.data?.docs ?? [];
-              final List<ProductModel> allProducts = docs.map((doc) {
-                return ProductModel.fromFirestore(
-                  doc.id,
-                  doc.data() as Map<String, dynamic>,
-                );
-              }).toList();
-
-              return StreamBuilder<QuerySnapshot>(
-                stream: _offerRulesStream,
-                builder: (context, offerRulesSnapshot) {
-                  final List<OfferRuleModel> offerRules =
-                      (offerRulesSnapshot.data?.docs ?? [])
-                          .map(OfferRuleModel.fromFirestore)
-                          .toList();
-
-                  return Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      IconButton(
-                        icon: Icon(
-                          Icons.shopping_cart_outlined,
-                          color: neonYellow,
-                          size: 26,
-                        ),
-                        onPressed: () => _openCartScreen(allProducts, offerRules),
-                      ),
-                      if (totalItems > 0)
-                        Positioned(
-                          right: 6,
-                          top: 6,
-                          child: Container(
-                            padding: const EdgeInsets.all(5),
-                            decoration: const BoxDecoration(
-                              color: Colors.redAccent,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Text(
-                              '$totalItems',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              );
-            },
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
+      // كتبويب في الرئيسية: الهيدر الرئيسي يحل محل الـ AppBar
+      appBar: widget.isHomeTab
+          ? null
+          : AppBar(
+              title: Text(
+                'products.title'.tr(),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 22,
+                  color: Colors.white,
+                ),
+              ),
+              backgroundColor: bgDark,
+              elevation: 0,
+              centerTitle: false,
+              automaticallyImplyLeading: false,
+              actions: [_buildCartButton(totalItems), const SizedBox(width: 8)],
+            ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -426,7 +441,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
           // Search Bar & Filter (بقت في أعلى الشاشة)
           // ==========================================
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              widget.isHomeTab ? homeTabContentTop(context) : 10,
+              20,
+              16,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -461,6 +481,19 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   ),
                   child: const Icon(Icons.tune_rounded, color: Colors.white),
                 ),
+                // بدون AppBar، زر السلة يظهر هنا بجانب الفلتر وبنفس شكله
+                if (widget.isHomeTab) ...[
+                  const SizedBox(width: 12),
+                  Container(
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: cardDark,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: _buildCartButton(totalItems),
+                  ),
+                ],
               ],
             ),
           ),
@@ -530,320 +563,343 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   stream: _offerRulesStream,
                   builder: (context, offerRulesSnapshot) {
                     final Map<String, OfferRuleModel> offerRulesByTarget = {
-                      for (final rule in (offerRulesSnapshot.data?.docs ?? [])
-                          .map(OfferRuleModel.fromFirestore))
+                      for (final rule
+                          in (offerRulesSnapshot.data?.docs ?? []).map(
+                            OfferRuleModel.fromFirestore,
+                          ))
                         rule.targetProductId: rule,
                     };
 
                     return CustomScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  slivers: [
-                    // ==========================================
-                    // Categories (Chips)
-                    // ==========================================
-                    SliverToBoxAdapter(
-                      child: SizedBox(
-                        height: 40,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          itemCount: categories.length,
-                          itemBuilder: (context, index) {
-                            final category = categories[index];
-                            final isSelected = category == effectiveCategory;
-                            return Padding(
-                              padding: const EdgeInsets.only(left: 8),
-                              child: GestureDetector(
-                                onTap: () => setState(
-                                  () => _selectedCategory = category,
-                                ),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 8,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? neonYellow
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Center(
-                                    child: Text(
-                                      category == _kAllCategory
-                                          ? 'products.categoryAll'.tr()
-                                          : category,
-                                      style: TextStyle(
+                      physics: const BouncingScrollPhysics(),
+                      slivers: [
+                        // ==========================================
+                        // Categories (Chips)
+                        // ==========================================
+                        SliverToBoxAdapter(
+                          child: SizedBox(
+                            height: 40,
+                            child: ListView.builder(
+                              scrollDirection: Axis.horizontal,
+                              physics: const BouncingScrollPhysics(),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              itemCount: categories.length,
+                              itemBuilder: (context, index) {
+                                final category = categories[index];
+                                final isSelected =
+                                    category == effectiveCategory;
+                                return Padding(
+                                  padding: const EdgeInsets.only(left: 8),
+                                  child: GestureDetector(
+                                    onTap: () => setState(
+                                      () => _selectedCategory = category,
+                                    ),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
                                         color: isSelected
-                                            ? Colors.black
-                                            : textDim,
-                                        fontWeight: isSelected
-                                            ? FontWeight.bold
-                                            : FontWeight.w600,
-                                        fontSize: 12,
+                                            ? neonYellow
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Center(
+                                        child: Text(
+                                          category == _kAllCategory
+                                              ? 'products.categoryAll'.tr()
+                                              : category,
+                                          style: TextStyle(
+                                            color: isSelected
+                                                ? Colors.black
+                                                : textDim,
+                                            fontWeight: isSelected
+                                                ? FontWeight.bold
+                                                : FontWeight.w600,
+                                            fontSize: 12,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-
-                    // ==========================================
-                    // البانر العلوي الديناميكي (بديل للكاروسيل الثابت)
-                    // ==========================================
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                        child: DynamicBannerSlider(
-                          userRole: widget.userRole,
-                          placement:
-                              'products_top', // هيقرا البانرات اللي واخدة التاج ده
-                        ),
-                      ),
-                    ),
-
-                    // ==========================================
-                    // Best Sellers Header
-                    // ==========================================
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 16,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'products.bestSellers'.tr(),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
+                                );
+                              },
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
 
-                    // ==========================================
-                    // Products List
-                    // ==========================================
-                    filteredProducts.isEmpty
-                        ? SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: 40),
-                              child: Center(
-                                child: Column(
-                                  children: [
-                                    Icon(
-                                      Icons.inventory_2_outlined,
-                                      size: 60,
-                                      color: textDim,
+                        // ==========================================
+                        // البانر العلوي الديناميكي (بديل للكاروسيل الثابت)
+                        // ==========================================
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                            child: DynamicBannerSlider(
+                              userRole: widget.userRole,
+                              placement:
+                                  'products_top', // هيقرا البانرات اللي واخدة التاج ده
+                            ),
+                          ),
+                        ),
+
+                        // ==========================================
+                        // Best Sellers Header
+                        // ==========================================
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 16,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'products.bestSellers'.tr(),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        // ==========================================
+                        // Products List
+                        // ==========================================
+                        filteredProducts.isEmpty
+                            ? SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 40),
+                                  child: Center(
+                                    child: Column(
+                                      children: [
+                                        Icon(
+                                          Icons.inventory_2_outlined,
+                                          size: 60,
+                                          color: textDim,
+                                        ),
+                                        const SizedBox(height: 16),
+                                        Text(
+                                          'products.noProductsFound'.tr(),
+                                          style: TextStyle(
+                                            color: textDim,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(height: 16),
-                                    Text(
-                                      'products.noProductsFound'.tr(),
-                                      style: TextStyle(
-                                        color: textDim,
-                                        fontSize: 14,
+                                  ),
+                                ),
+                              )
+                            : SliverList(
+                                delegate: SliverChildBuilderDelegate((
+                                  context,
+                                  index,
+                                ) {
+                                  final product = filteredProducts[index];
+                                  final currentQty = _cart[product.id] ?? 0;
+                                  final String name = product.name(
+                                    languageCode,
+                                  );
+                                  final String description = product
+                                      .description(languageCode);
+                                  final OfferRuleModel? offerRule =
+                                      offerRulesByTarget[product.id];
+
+                                  return GestureDetector(
+                                    onTap: () =>
+                                        _showProductDetails(context, product),
+                                    child: Container(
+                                      margin: const EdgeInsets.symmetric(
+                                        horizontal: 20,
+                                        vertical: 8,
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          )
-                        : SliverList(
-                            delegate: SliverChildBuilderDelegate((
-                              context,
-                              index,
-                            ) {
-                              final product = filteredProducts[index];
-                              final currentQty = _cart[product.id] ?? 0;
-                              final String name = product.name(languageCode);
-                              final String description = product.description(
-                                languageCode,
-                              );
-                              final OfferRuleModel? offerRule =
-                                  offerRulesByTarget[product.id];
-
-                              return GestureDetector(
-                                onTap: () =>
-                                    _showProductDetails(context, product),
-                                child: Container(
-                                  margin: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 8,
-                                  ),
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: cardDark,
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: offerRule != null
-                                          ? neonYellow.withValues(alpha: 0.4)
-                                          : Colors.white.withValues(
-                                              alpha: 0.03,
-                                            ),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      if (offerRule != null) ...[
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 5,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: neonYellow,
-                                            borderRadius: BorderRadius.circular(8),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              const Icon(
-                                                Icons.card_giftcard_rounded,
-                                                size: 13,
-                                                color: Colors.black,
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: cardDark,
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(
+                                          color: offerRule != null
+                                              ? neonYellow.withValues(
+                                                  alpha: 0.4,
+                                                )
+                                              : Colors.white.withValues(
+                                                  alpha: 0.03,
+                                                ),
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          if (offerRule != null) ...[
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 5,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: neonYellow,
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
                                               ),
-                                              const SizedBox(width: 4),
-                                              Flexible(
-                                                child: Text(
-                                                  offerRule.title(languageCode),
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: const TextStyle(
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(
+                                                    Icons.card_giftcard_rounded,
+                                                    size: 13,
                                                     color: Colors.black,
-                                                    fontWeight: FontWeight.bold,
-                                                    fontSize: 10.5,
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Flexible(
+                                                    child: Text(
+                                                      offerRule.title(
+                                                        languageCode,
+                                                      ),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        color: Colors.black,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        fontSize: 10.5,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(height: 10),
+                                          ],
+                                          Row(
+                                            children: [
+                                              Container(
+                                                width: 70,
+                                                height: 70,
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.05),
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                ),
+                                                child: ClipRRect(
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                  child: Image.network(
+                                                    product.imageUrl,
+                                                    fit: BoxFit.contain,
+                                                    errorBuilder:
+                                                        (
+                                                          context,
+                                                          error,
+                                                          stackTrace,
+                                                        ) => Icon(
+                                                          Icons.image,
+                                                          color: textDim,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 16),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      name,
+                                                      style: const TextStyle(
+                                                        color: Colors.white,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        fontSize: 13,
+                                                      ),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                    const SizedBox(height: 4),
+                                                    Text(
+                                                      description,
+                                                      style: TextStyle(
+                                                        color: textDim,
+                                                        fontSize: 10,
+                                                      ),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              GestureDetector(
+                                                onTap: () {
+                                                  _updateCart(
+                                                    product.id,
+                                                    currentQty + 1,
+                                                  );
+                                                  _showAddedToCartSnackBar(
+                                                    name,
+                                                  );
+                                                },
+                                                child: Container(
+                                                  padding: const EdgeInsets.all(
+                                                    8,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: neonYellow,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          10,
+                                                        ),
+                                                  ),
+                                                  child: const Icon(
+                                                    Icons.add,
+                                                    color: Colors.black,
+                                                    size: 18,
                                                   ),
                                                 ),
                                               ),
                                             ],
                                           ),
-                                        ),
-                                        const SizedBox(height: 10),
-                                      ],
-                                      Row(
-                                    children: [
-                                      Container(
-                                        width: 70,
-                                        height: 70,
-                                        decoration: BoxDecoration(
-                                          color: Colors.white.withValues(
-                                            alpha: 0.05,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                        ),
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                          child: Image.network(
-                                            product.imageUrl,
-                                            fit: BoxFit.contain,
-                                            errorBuilder:
-                                                (context, error, stackTrace) =>
-                                                    Icon(
-                                                      Icons.image,
-                                                      color: textDim,
-                                                    ),
-                                          ),
-                                        ),
+                                        ],
                                       ),
-                                      const SizedBox(width: 16),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              name,
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 13,
-                                              ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              description,
-                                              style: TextStyle(
-                                                color: textDim,
-                                                fontSize: 10,
-                                              ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      GestureDetector(
-                                        onTap: () {
-                                          _updateCart(
-                                            product.id,
-                                            currentQty + 1,
-                                          );
-                                          _showAddedToCartSnackBar(name);
-                                        },
-                                        child: Container(
-                                          padding: const EdgeInsets.all(8),
-                                          decoration: BoxDecoration(
-                                            color: neonYellow,
-                                            borderRadius: BorderRadius.circular(
-                                              10,
-                                            ),
-                                          ),
-                                          child: const Icon(
-                                            Icons.add,
-                                            color: Colors.black,
-                                            size: 18,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            }, childCount: filteredProducts.length),
-                          ),
+                                    ),
+                                  );
+                                }, childCount: filteredProducts.length),
+                              ),
 
-                    // ==========================================
-                    // البانر السفلي (الإعلان المربع) في آخر الصفحة
-                    // ==========================================
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 16,
+                        // ==========================================
+                        // البانر السفلي (الإعلان المربع) في آخر الصفحة
+                        // ==========================================
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 16,
+                            ),
+                            child: DynamicBannerSlider(
+                              userRole: widget.userRole,
+                              placement:
+                                  'products_bottom', // هيقرا البانرات اللي واخدة التاج ده
+                            ),
+                          ),
                         ),
-                        child: DynamicBannerSlider(
-                          userRole: widget.userRole,
-                          placement:
-                              'products_bottom', // هيقرا البانرات اللي واخدة التاج ده
-                        ),
-                      ),
-                    ),
-                    const SliverToBoxAdapter(
-                      child: SizedBox(height: 100),
-                    ), // مسافة عشان المنيو العائم
-                  ],
-                );
+                        const SliverToBoxAdapter(
+                          child: SizedBox(height: 100),
+                        ), // مسافة عشان المنيو العائم
+                      ],
+                    );
                   },
                 );
               },
@@ -1019,7 +1075,8 @@ class _CartScreenState extends State<CartScreen> {
 
       if (giftsSummary.isNotEmpty) {
         message += "ـــــــــــــــــــــــــــــــــــــــــــــــــ\n";
-        message += "${'products.whatsappGiftsSectionTitle'.tr()}\n$giftsSummary";
+        message +=
+            "${'products.whatsappGiftsSectionTitle'.tr()}\n$giftsSummary";
       }
 
       message += "ـــــــــــــــــــــــــــــــــــــــــــــــــ\n";
@@ -1192,15 +1249,22 @@ class _CartScreenState extends State<CartScreen> {
                             'products.deletedProduct'.tr();
                         final String imageUrl = product?.imageUrl ?? '';
 
-                        final OfferRuleModel? offerRule = _ruleForTarget(productId);
+                        final OfferRuleModel? offerRule = _ruleForTarget(
+                          productId,
+                        );
                         String? incentiveText;
-                        if (offerRule != null && qty > 0 && qty < offerRule.requiredQuantity) {
+                        if (offerRule != null &&
+                            qty > 0 &&
+                            qty < offerRule.requiredQuantity) {
                           final String rewardName =
-                              _findProduct(offerRule.rewardProductId)?.name(languageCode) ??
+                              _findProduct(
+                                offerRule.rewardProductId,
+                              )?.name(languageCode) ??
                               'products.unknownProduct'.tr();
                           incentiveText = 'products.giftIncentiveMessage'.tr(
                             namedArgs: {
-                              'remaining': '${offerRule.requiredQuantity - qty}',
+                              'remaining':
+                                  '${offerRule.requiredQuantity - qty}',
                               'rewardName': rewardName,
                             },
                           );
@@ -1220,115 +1284,129 @@ class _CartScreenState extends State<CartScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
-                            children: [
-                              Container(
-                                width: 70,
-                                height: 70,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.05),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Image.network(
-                                    imageUrl,
-                                    fit: BoxFit.contain,
-                                    errorBuilder:
-                                        (context, error, stackTrace) =>
-                                            Icon(Icons.image, color: textDim),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      name,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 14,
-                                        color: Colors.white,
+                                children: [
+                                  Container(
+                                    width: 70,
+                                    height: 70,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.05,
                                       ),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
+                                      borderRadius: BorderRadius.circular(12),
                                     ),
-                                    const SizedBox(height: 12),
-                                    Row(
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: Image.network(
+                                        imageUrl,
+                                        fit: BoxFit.contain,
+                                        errorBuilder:
+                                            (context, error, stackTrace) =>
+                                                Icon(
+                                                  Icons.image,
+                                                  color: textDim,
+                                                ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        Container(
-                                          decoration: BoxDecoration(
-                                            border: Border.all(
-                                              color: Colors.white24,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              10,
-                                            ),
+                                        Text(
+                                          name,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14,
+                                            color: Colors.white,
                                           ),
-                                          child: Row(
-                                            children: [
-                                              InkWell(
-                                                onTap: () => _updateLocalCart(
-                                                  productId,
-                                                  qty - 1,
-                                                ),
-                                                child: const Padding(
-                                                  padding: EdgeInsets.all(8.0),
-                                                  child: Icon(
-                                                    Icons.remove,
-                                                    size: 16,
-                                                    color: Colors.white,
-                                                  ),
-                                                ),
-                                              ),
-                                              Padding(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 12,
-                                                    ),
-                                                child: Text(
-                                                  '$qty',
-                                                  style: const TextStyle(
-                                                    fontWeight: FontWeight.bold,
-                                                    fontSize: 14,
-                                                    color: Colors.white,
-                                                  ),
-                                                ),
-                                              ),
-                                              InkWell(
-                                                onTap: () => _updateLocalCart(
-                                                  productId,
-                                                  qty + 1,
-                                                ),
-                                                child: const Padding(
-                                                  padding: EdgeInsets.all(8.0),
-                                                  child: Icon(
-                                                    Icons.add,
-                                                    size: 16,
-                                                    color: Colors.white,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
-                                        const Spacer(),
-                                        IconButton(
-                                          icon: const Icon(
-                                            Icons.delete_outline,
-                                            color: Colors.redAccent,
-                                            size: 24,
-                                          ),
-                                          onPressed: () =>
-                                              _updateLocalCart(productId, 0),
+                                        const SizedBox(height: 12),
+                                        Row(
+                                          children: [
+                                            Container(
+                                              decoration: BoxDecoration(
+                                                border: Border.all(
+                                                  color: Colors.white24,
+                                                ),
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              child: Row(
+                                                children: [
+                                                  InkWell(
+                                                    onTap: () =>
+                                                        _updateLocalCart(
+                                                          productId,
+                                                          qty - 1,
+                                                        ),
+                                                    child: const Padding(
+                                                      padding: EdgeInsets.all(
+                                                        8.0,
+                                                      ),
+                                                      child: Icon(
+                                                        Icons.remove,
+                                                        size: 16,
+                                                        color: Colors.white,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  Padding(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 12,
+                                                        ),
+                                                    child: Text(
+                                                      '$qty',
+                                                      style: const TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        fontSize: 14,
+                                                        color: Colors.white,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  InkWell(
+                                                    onTap: () =>
+                                                        _updateLocalCart(
+                                                          productId,
+                                                          qty + 1,
+                                                        ),
+                                                    child: const Padding(
+                                                      padding: EdgeInsets.all(
+                                                        8.0,
+                                                      ),
+                                                      child: Icon(
+                                                        Icons.add,
+                                                        size: 16,
+                                                        color: Colors.white,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const Spacer(),
+                                            IconButton(
+                                              icon: const Icon(
+                                                Icons.delete_outline,
+                                                color: Colors.redAccent,
+                                                size: 24,
+                                              ),
+                                              onPressed: () => _updateLocalCart(
+                                                productId,
+                                                0,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ],
                                     ),
-                                  ],
-                                ),
-                              ),
-                            ],
+                                  ),
+                                ],
                               ),
                               if (incentiveText != null) ...[
                                 const SizedBox(height: 10),
@@ -1379,7 +1457,9 @@ class _CartScreenState extends State<CartScreen> {
                           decoration: BoxDecoration(
                             color: neonYellow.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: neonYellow.withValues(alpha: 0.4)),
+                            border: Border.all(
+                              color: neonYellow.withValues(alpha: 0.4),
+                            ),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1395,18 +1475,29 @@ class _CartScreenState extends State<CartScreen> {
                               const SizedBox(height: 10),
                               ..._computeEarnedGifts().entries.map((entry) {
                                 final String rewardName =
-                                    _findProduct(entry.key)?.name(languageCode) ??
+                                    _findProduct(
+                                      entry.key,
+                                    )?.name(languageCode) ??
                                     'products.unknownProduct'.tr();
                                 return Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                  ),
                                   child: Row(
                                     children: [
-                                      Icon(Icons.check_circle_rounded, size: 16, color: neonYellow),
+                                      Icon(
+                                        Icons.check_circle_rounded,
+                                        size: 16,
+                                        color: neonYellow,
+                                      ),
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
                                           'products.giftLineLabel'.tr(
-                                            namedArgs: {'qty': '${entry.value}', 'name': rewardName},
+                                            namedArgs: {
+                                              'qty': '${entry.value}',
+                                              'name': rewardName,
+                                            },
                                           ),
                                           style: const TextStyle(
                                             color: Colors.white,

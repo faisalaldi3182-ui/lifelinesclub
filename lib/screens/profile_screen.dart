@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'quotation_history_screen.dart';
 import 'edit_business_profile_screen.dart';
 import 'agents_screen.dart';
+import 'static_info_screen.dart';
+import '../core/home_layout.dart';
 import '../widgets/loyalty_title_badge.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -61,6 +63,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ).showSnackBar(SnackBar(content: Text('profile.whatsappError'.tr())));
       }
     }
+  }
+
+  void _openInfoPage(String titleKey, String contentKey) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            StaticInfoScreen(title: titleKey.tr(), contentKey: contentKey),
+      ),
+    );
   }
 
   void _showLanguageSheet(BuildContext context) {
@@ -160,8 +172,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       backgroundColor: bgDark,
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        // التعديل السحري هنا: 120 من فوق عشان ننزل تحت الهيدر، و 120 من تحت عشان نطلع فوق المنيو
-        padding: const EdgeInsets.fromLTRB(20, 120, 20, 120),
+        // يبدأ أسفل هيدر الشاشة الرئيسية بنفس المسافة الموحدة لكل التبويبات،
+        // و 120 من تحت حتى يطلع المحتوى فوق المنيو العائم
+        padding: EdgeInsets.fromLTRB(20, homeTabContentTop(context), 20, 120),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -369,6 +382,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ? 'common.arabic'.tr()
                   : 'common.english'.tr(),
               () => _showLanguageSheet(context),
+            ),
+
+            const SizedBox(height: 28),
+
+            // ==========================================
+            // المعلومات والسياسات (آخر قسم قبل تسجيل الخروج)
+            // ==========================================
+            Text(
+              'profile.infoPolicies'.tr(),
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 14),
+            _buildProfileOption(
+              Icons.info_outline,
+              'staticInfo.aboutTitle'.tr(),
+              '',
+              () => _openInfoPage(
+                'staticInfo.aboutTitle',
+                'staticInfo.aboutContent',
+              ),
+            ),
+            _buildProfileOption(
+              Icons.privacy_tip_outlined,
+              'staticInfo.privacyTitle'.tr(),
+              '',
+              () => _openInfoPage(
+                'staticInfo.privacyTitle',
+                'staticInfo.privacyContent',
+              ),
+            ),
+            _buildProfileOption(
+              Icons.gavel_outlined,
+              'staticInfo.termsTitle'.tr(),
+              '',
+              () => _openInfoPage(
+                'staticInfo.termsTitle',
+                'staticInfo.termsContent',
+              ),
             ),
 
             const SizedBox(height: 16),

@@ -422,8 +422,18 @@
     "partnerCtaSubtitle": "Join the LifeLines partner network",
     "partnerCtaMessage": "Hello, I'd like to join as a partner (agent/distributor) in the LifeLines Club network."
   },
+  "staticInfo": {
+    "aboutTitle": "Technical Support & About",
+    "aboutContent": "We are here to answer your questions and resolve any issue you may encounter while using the app.\n\nContact us:\n- Email: support@lifelines.sa\n- WhatsApp: 966532445349",
+    "privacyTitle": "Privacy Policy",
+    "privacyContent": "At Lifelines, your privacy is of the utmost importance to us. This Policy explains how we collect, use, and protect your personal information when you use our application.\n\n1. Information We Collect:\nWe may collect the following information to provide our services and improve your experience:\n- Mobile phone number (as the primary means of signing in to the app).\n- Personal information you voluntarily provide (such as your name and email address).\n- Business documents you upload to verify your account (Commercial Registration, Tax Card, National Address).\n- Geographic location coordinates of your business, when you set your location in the app.\n- Notification tokens, used to send alerts related to your orders and our services.\n- Usage data (how you interact with the app, used to improve performance).\n- Device information (such as operating system and app version).\n\n2. How We Use Your Information:\nWe use your data solely to provide and maintain the app's services, respond to your inquiries through technical support, and send necessary service-related updates.\n\n3. Data Sharing:\nWe do not sell or rent your personal information to any third party. We may share certain data only with trusted service providers who help us operate the app, and who are bound to keep it confidential.\n\n4. Your Rights:\nYou may, at any time, request access to, correction of, or permanent deletion of your personal data from our systems by contacting us.",
+    "termsTitle": "Terms of Use",
+    "termsContent": "By using the Lifelines app, you fully agree to be bound by these Terms and Conditions. If you do not agree with any part of these Terms, please do not use the app.\n\n1. Use of the App:\nYou undertake to use the app for lawful purposes only, and you agree not to:\n- Use the app in any manner that violates local or international laws or regulations.\n- Attempt to interfere with the app's security or gain unauthorized access to our servers.\n- Reproduce, copy, or exploit any part of the app for commercial purposes without our prior written consent.\n\n2. Intellectual Property:\nAll copyrights, trademarks, designs, and any other intellectual property rights in the app are the exclusive property of the Lifelines team. You may not use them in any way without prior permission.\n\n3. Disclaimer:\nThe app is provided \"as is\" without any warranties, express or implied. We shall not be liable for any direct or indirect damages arising from the use of, or inability to use, the app.\n\n4. Changes to the Terms:\nWe reserve the right to modify or change these Terms at any time. We will notify you of any material changes, and your continued use of the app constitutes acceptance of the revised Terms.",
+    "linkOpenFailed": "Couldn't open the link. Make sure the appropriate app is installed on your device."
+  },
   "profile": {
     "title": "My Account",
+    "infoPolicies": "Information & Policies",
     "chooseLanguage": "Choose App Language",
     "whatsappOpenFailed": "Could not open WhatsApp, make sure it is installed.",
     "whatsappError": "An error occurred while trying to open WhatsApp.",

@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
+import '../core/home_layout.dart';
 import '../models/course_video.dart';
 
 class EducationScreen extends StatefulWidget {
-  const EducationScreen({super.key});
+  /// `true` عند عرضها كتبويب داخل الشاشة الرئيسية: بدون AppBar خاص، ويبدأ
+  /// المحتوى أسفل الهيدر الرئيسي. `false` كصفحة مستقلة.
+  final bool isHomeTab;
+
+  const EducationScreen({super.key, this.isHomeTab = false});
 
   @override
   State<EducationScreen> createState() => _EducationScreenState();
@@ -30,25 +35,33 @@ class _EducationScreenState extends State<EducationScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: bgDark,
-      appBar: AppBar(
-        title: Text(
-          'education.title'.tr(),
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 22,
-            color: Colors.white,
-          ),
-        ),
-        backgroundColor: bgDark,
-        elevation: 0,
-        centerTitle: false,
-        automaticallyImplyLeading: false,
-      ),
+      // كتبويب في الرئيسية: الهيدر الرئيسي يحل محل الـ AppBar
+      appBar: widget.isHomeTab
+          ? null
+          : AppBar(
+              title: Text(
+                'education.title'.tr(),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 22,
+                  color: Colors.white,
+                ),
+              ),
+              backgroundColor: bgDark,
+              elevation: 0,
+              centerTitle: false,
+              automaticallyImplyLeading: false,
+            ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              widget.isHomeTab ? homeTabContentTop(context) : 10,
+              20,
+              16,
+            ),
             child: SizedBox(
               height: 50,
               child: TextField(

@@ -9,7 +9,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/home_layout.dart';
 import '../core/loyalty_utils.dart';
 import '../core/notification_local_store.dart';
+import '../core/push_diagnostics.dart';
 import '../core/push_notification_service.dart';
+import '../widgets/push_diagnostics_dialog.dart';
 import '../models/product_model.dart';
 import '../widgets/dynamic_banner_slider.dart';
 import '../widgets/loyalty_title_badge.dart';
@@ -128,6 +130,13 @@ class _HomeScreenState extends State<HomeScreen> {
               PushNotificationService.subscribeToRoleTopics(userRole);
               _refreshNotificationBadgeState();
               PushNotificationService.syncTokenForUser(user!.uid);
+
+              // نسخة التشخيص فقط (--dart-define=DIAGNOSTICS=true)
+              if (kDiagnosticsEnabled) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) showPushDiagnosticsDialog(context);
+                });
+              }
             }
           },
           onError: (_) {

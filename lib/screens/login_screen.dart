@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart'; // إضافة الحزمة
+import '../core/push_diagnostics.dart';
+import '../core/push_notification_service.dart';
 import 'home_screen.dart';
 import 'complete_profile_screen.dart';
 
@@ -88,21 +92,48 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
     String phoneNumber = '+966${_phoneController.text.trim()}';
 
+    // iOS: التحقق الصامت يحتاج APNs token. في أول تشغيل قد يصل بعد ثوانٍ،
+    // وإن استُدعي verifyPhoneNumber قبله يلجأ Firebase فوراً إلى reCAPTCHA.
+    if (Platform.isIOS) {
+      final String? apnsToken =
+          await PushNotificationService.waitForApnsToken();
+      _showDiagnostic(
+        apnsToken == null
+            ? '[iOS] $apnsNullMessage → Firebase will fall back to reCAPTCHA'
+            : '[iOS] APNs token OK → silent verification possible',
+        isProblem: apnsToken == null,
+      );
+    }
+
     try {
       await _auth.verifyPhoneNumber(
         phoneNumber: phoneNumber,
+        // هذه المهلة خاصة بالتقاط رسالة SMS تلقائياً على أندرويد فقط، ولا
+        // علاقة لها بقرار استخدام reCAPTCHA. 60 ثانية تعطي الالتقاط التلقائي
+        // وقتاً كافياً (الحد الأقصى 120).
+        timeout: const Duration(seconds: 60),
         verificationCompleted: (PhoneAuthCredential credential) async {
+          _showDiagnostic('verificationCompleted (auto-retrieved / instant)');
           await _signInWithCredential(credential);
         },
         verificationFailed: (FirebaseAuthException e) {
+          debugPrint('❌ verifyPhoneNumber failed: [${e.code}] ${e.message}');
           if (mounted) {
             setState(() => _isLoading = false);
+            // الكود يظهر دائماً (مفيد للدعم الفني أيضاً)، والتفاصيل في التشخيص
             _showError(
-              'login.otpSendFailed'.tr(namedArgs: {'error': '${e.message}'}),
+              'login.otpSendFailed'.tr(
+                namedArgs: {'error': '[${e.code}] ${e.message}'},
+              ),
+            );
+            _showDiagnostic(
+              'FirebaseAuthException\ncode: ${e.code}\nmessage: ${e.message}',
+              isProblem: true,
             );
           }
         },
         codeSent: (String verificationId, int? resendToken) {
+          _showDiagnostic('codeSent ✓ (SMS requested successfully)');
           if (mounted) {
             setState(() {
               _isLoading = false;
@@ -115,12 +146,44 @@ class _LoginScreenState extends State<LoginScreen> {
           _verificationId = verificationId;
         },
       );
+    } on FirebaseAuthException catch (e) {
+      debugPrint('❌ verifyPhoneNumber threw: [${e.code}] ${e.message}');
+      if (mounted) {
+        setState(() => _isLoading = false);
+        _showError(
+          'login.otpSendFailed'.tr(
+            namedArgs: {'error': '[${e.code}] ${e.message}'},
+          ),
+        );
+      }
     } catch (e) {
+      debugPrint('❌ verifyPhoneNumber unexpected error: $e');
       if (mounted) {
         setState(() => _isLoading = false);
         _showError('login.unexpectedError'.tr());
+        _showDiagnostic('Unexpected error: $e', isProblem: true);
       }
     }
+  }
+
+  /// رسالة تشخيص على الشاشة — تظهر فقط في نسخة التشخيص
+  /// (--dart-define=DIAGNOSTICS=true)، وتبقى 10 ثوانٍ لقراءتها بهدوء.
+  void _showDiagnostic(String message, {bool isProblem = false}) {
+    debugPrint('🩺 $message');
+    if (!kDiagnosticsEnabled || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 10),
+        backgroundColor: isProblem ? Colors.redAccent : Colors.green.shade700,
+        content: SelectableText(
+          '🩺 $message',
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _verifyOtp() async {

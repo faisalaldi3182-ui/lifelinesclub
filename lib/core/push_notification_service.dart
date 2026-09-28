@@ -125,13 +125,22 @@ class PushNotificationService {
   /// أي إشعار مرسل لـ Topic أو لتوكنه.
   static Future<bool> _ensureApnsToken() async {
     if (!Platform.isIOS) return true;
+    return await waitForApnsToken() != null;
+  }
+
+  /// iOS فقط: ينتظر وصول APNs token من أبل (حتى ~5 ثوانٍ) ويعيده، أو
+  /// `null` إذا لم يصل — أي أن أبل لم تسجّل الجهاز للإشعارات. يُستخدم أيضاً
+  /// قبل verifyPhoneNumber لأن التحقق الصامت في iOS يحتاج هذا التوكن، وبدونه
+  /// يلجأ Firebase إلى reCAPTCHA.
+  static Future<String?> waitForApnsToken() async {
+    if (!Platform.isIOS) return null;
 
     const int maxAttempts = 10;
     for (int attempt = 1; attempt <= maxAttempts; attempt++) {
       final String? apnsToken = await FirebaseMessaging.instance.getAPNSToken();
       if (apnsToken != null) {
         debugPrint('🍏 APNs token ready (attempt $attempt)');
-        return true;
+        return apnsToken;
       }
       await Future<void>.delayed(const Duration(milliseconds: 500));
     }
@@ -139,13 +148,20 @@ class PushNotificationService {
       '⚠️ APNs token not available — check Push Notifications capability '
       '(aps-environment) and that notification permission was granted.',
     );
-    return false;
+    return null;
   }
+
+  /// نتيجة آخر محاولة اشتراك في الـ Topics — تعرضها أداة التشخيص.
+  static String lastTopicSubscriptionResult = 'not attempted yet';
 
   /// الاشتراك في Topics الإشعارات حسب دور المستخدم (all + الدور).
   static Future<void> subscribeToRoleTopics(String role) async {
     _subscribedRole = role;
-    if (!await _ensureApnsToken()) return; // سيُعاد عبر onTokenRefresh
+    if (!await _ensureApnsToken()) {
+      lastTopicSubscriptionResult =
+          'skipped: APNs token missing (will retry on token refresh)';
+      return; // سيُعاد عبر onTokenRefresh
+    }
 
     try {
       final FirebaseMessaging messaging = FirebaseMessaging.instance;
@@ -158,8 +174,10 @@ class PushNotificationService {
         await messaging.unsubscribeFromTopic('car_wash');
       }
       debugPrint('✅ Subscribed to topics: all + $role');
+      lastTopicSubscriptionResult = 'OK: all + $role';
     } catch (e) {
       debugPrint('❌ Failed to subscribe to notification topics: $e');
+      lastTopicSubscriptionResult = 'FAILED: $e';
     }
   }
 

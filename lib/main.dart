@@ -76,7 +76,7 @@ class CarwashCommunityApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Prochem Auto',
+      title: 'Lifelines Club',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
 

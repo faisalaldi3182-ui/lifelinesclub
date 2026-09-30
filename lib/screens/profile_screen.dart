@@ -7,7 +7,6 @@ import 'agents_screen.dart';
 import 'static_info_screen.dart';
 import '../core/home_layout.dart';
 import '../widgets/loyalty_title_badge.dart';
-import '../widgets/push_diagnostics_dialog.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String userName;
@@ -208,27 +207,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               child: Row(
                 children: [
-                  // ضغطة مطوّلة على الصورة تفتح تشخيص الإشعارات (مخفية عن
-                  // المستخدم العادي، وتعمل في أي نسخة حتى بدون وضع التشخيص)
-                  GestureDetector(
-                    onLongPress: () => showPushDiagnosticsDialog(context),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: neonYellow, width: 2),
-                      ),
-                      child: CircleAvatar(
-                        radius: 32,
-                        backgroundColor: Colors.white,
-                        child: Text(
-                          widget.userName.isNotEmpty
-                              ? widget.userName[0].toUpperCase()
-                              : 'L',
-                          style: const TextStyle(
-                            color: Colors.black,
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
+                  Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: neonYellow, width: 2),
+                    ),
+                    child: CircleAvatar(
+                      radius: 32,
+                      backgroundColor: Colors.white,
+                      child: Text(
+                        widget.userName.isNotEmpty
+                            ? widget.userName[0].toUpperCase()
+                            : 'L',
+                        style: const TextStyle(
+                          color: Colors.black,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
                     ),

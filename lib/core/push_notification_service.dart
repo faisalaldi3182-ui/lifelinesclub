@@ -151,17 +151,10 @@ class PushNotificationService {
     return null;
   }
 
-  /// نتيجة آخر محاولة اشتراك في الـ Topics — تعرضها أداة التشخيص.
-  static String lastTopicSubscriptionResult = 'not attempted yet';
-
   /// الاشتراك في Topics الإشعارات حسب دور المستخدم (all + الدور).
   static Future<void> subscribeToRoleTopics(String role) async {
     _subscribedRole = role;
-    if (!await _ensureApnsToken()) {
-      lastTopicSubscriptionResult =
-          'skipped: APNs token missing (will retry on token refresh)';
-      return; // سيُعاد عبر onTokenRefresh
-    }
+    if (!await _ensureApnsToken()) return; // سيُعاد عبر onTokenRefresh
 
     try {
       final FirebaseMessaging messaging = FirebaseMessaging.instance;
@@ -174,10 +167,8 @@ class PushNotificationService {
         await messaging.unsubscribeFromTopic('car_wash');
       }
       debugPrint('✅ Subscribed to topics: all + $role');
-      lastTopicSubscriptionResult = 'OK: all + $role';
     } catch (e) {
       debugPrint('❌ Failed to subscribe to notification topics: $e');
-      lastTopicSubscriptionResult = 'FAILED: $e';
     }
   }
 

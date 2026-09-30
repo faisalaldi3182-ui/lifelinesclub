@@ -30,6 +30,8 @@
     <!-- صلاحيات الكاميرا -->
     <key>NSCameraUsageDescription</key>
     <string>نحتاج إلى صلاحية الكاميرا لمسح أكواد الخصم وقراءتها.</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>نحتاج للوصول إلى الصور لإرفاق شعار منشأتك ومستنداتها التجارية.</string>
 
     <!-- صلاحيات الموقع -->
     <key>NSLocationWhenInUseUsageDescription</key>

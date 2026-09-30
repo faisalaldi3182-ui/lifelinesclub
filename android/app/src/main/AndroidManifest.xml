@@ -5,7 +5,7 @@
     <!-- مطلوبة صراحة على أندرويد 13+ (API 33) لعرض أي إشعار للمستخدم -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
-        android:label="lifeliensclub"
+        android:label="Lifelines Club"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         

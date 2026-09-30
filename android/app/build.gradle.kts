@@ -1,3 +1,6 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -6,6 +9,19 @@ plugins {
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// =======================================================================
+// مفتاح توقيع الإصدار (Release Keystore) — من أحد مصدرين:
+//   1) Codemagic: يوفّر المفتاح المرفوع في إعداداته عبر متغيرات البيئة CM_*
+//   2) محلياً: ملف android/key.properties (مستثنى من Git، لا يُرفع أبداً)
+// =======================================================================
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) FileInputStream(file).use { load(it) }
+}
+val codemagicKeystorePath: String? = System.getenv("CM_KEYSTORE_PATH")
+val hasReleaseSigning =
+    codemagicKeystorePath != null || keystoreProperties.getProperty("storeFile") != null
 
 android {
     namespace = "com.lifelinesclub.app"
@@ -31,11 +47,36 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            if (codemagicKeystorePath != null) {
+                storeFile = file(codemagicKeystorePath)
+                storePassword = System.getenv("CM_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("CM_KEY_ALIAS")
+                keyPassword = System.getenv("CM_KEY_PASSWORD")
+            } else if (keystoreProperties.getProperty("storeFile") != null) {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                // بدون مفتاح إصدار: توقيع debug حتى يعمل `flutter run --release`
+                // محلياً. Google Play يرفض هذه النسخة — لا ترفعها للمتجر.
+                logger.warn(
+                    "⚠️ No release keystore (key.properties / CM_KEYSTORE_PATH): " +
+                        "release build is signed with the DEBUG key and cannot be " +
+                        "uploaded to Google Play."
+                )
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

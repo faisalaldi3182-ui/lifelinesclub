@@ -8,9 +8,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/home_layout.dart';
 import '../core/loyalty_utils.dart';
-import '../core/notification_local_store.dart';
 import '../core/push_notification_service.dart';
 import '../models/product_model.dart';
+import '../services/notification_repository.dart';
 import '../widgets/dynamic_banner_slider.dart';
 import '../widgets/loyalty_title_badge.dart';
 import 'admin/admin_dashboard_screen.dart';
@@ -52,9 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _userSessionInitialized = false;
 
   int _unreadNotificationsCount = 0;
-  StreamSubscription<QuerySnapshot>? _notificationsSub;
-  DateTime? _lastReadNotificationsAt;
-  Set<String> _hiddenNotificationIds = {};
+  StreamSubscription<int>? _notificationsSub;
 
   String? _pendingProductId;
 
@@ -126,7 +124,7 @@ class _HomeScreenState extends State<HomeScreen> {
             if (!_userSessionInitialized) {
               _userSessionInitialized = true;
               PushNotificationService.subscribeToRoleTopics(userRole);
-              _refreshNotificationBadgeState();
+              _listenForUnreadNotifications();
               PushNotificationService.syncTokenForUser(user!.uid);
             }
           },
@@ -147,35 +145,20 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
   }
 
-  Future<void> _refreshNotificationBadgeState() async {
-    _lastReadNotificationsAt = await NotificationLocalStore.getLastReadAt();
-    _hiddenNotificationIds = await NotificationLocalStore.getHiddenIds();
-    _listenForUnreadNotifications();
-  }
-
+  // نفس مصدر شاشة الإشعارات: يحترم تاريخ انضمام المستخدم وحالة القراءة
+  // الخاصة به، فيبقى العدد متطابقاً مع ما يراه داخل الشاشة.
   void _listenForUnreadNotifications() {
     _notificationsSub?.cancel();
-    _notificationsSub = FirebaseFirestore.instance
-        .collection('notifications')
-        .where('audience', whereIn: ['all', userRole])
-        .snapshots()
-        .listen((snapshot) {
-          if (!mounted) return;
-          final int count = snapshot.docs.where((doc) {
-            final data = doc.data();
-            // 'pending' لم يُرسَل بعد، و'active' مجرد قالب حملة متكررة —
-            // كلاهما ليس رسالة فعلية وصلت للمستخدم.
-            if (data['status'] == 'pending' || data['status'] == 'active') {
-              return false;
-            }
-            if (_hiddenNotificationIds.contains(doc.id)) return false;
-            final Timestamp? sentAtTs = data['sent_at'] as Timestamp?;
-            if (sentAtTs == null) return false;
-            return _lastReadNotificationsAt == null ||
-                sentAtTs.toDate().isAfter(_lastReadNotificationsAt!);
-          }).length;
-          setState(() => _unreadNotificationsCount = count);
-        });
+    _notificationsSub = NotificationRepository(
+      userId: user!.uid,
+      userRole: userRole,
+      joinedAt: user!.metadata.creationTime,
+    ).watchUnreadCount().listen(
+      (unread) {
+        if (mounted) setState(() => _unreadNotificationsCount = unread);
+      },
+      onError: (Object e) => debugPrint('❌ Unread notifications error: $e'),
+    );
   }
 
   void _handlePendingRoute() {
@@ -214,10 +197,13 @@ class _HomeScreenState extends State<HomeScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => NotificationsScreen(userRole: userRole),
+        builder: (context) => NotificationsScreen(
+          userId: user!.uid,
+          userRole: userRole,
+          joinedAt: user!.metadata.creationTime,
+        ),
       ),
     );
-    _refreshNotificationBadgeState();
   }
 
   Future<void> _showWalletDetails() async {

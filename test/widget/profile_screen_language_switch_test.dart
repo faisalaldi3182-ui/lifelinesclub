@@ -15,6 +15,9 @@ void main() {
 
     expect(find.text('My Account'), findsOneWidget);
 
+    // The settings tile sits below the 800x600 test viewport — scroll to it first.
+    await tester.ensureVisible(find.text('App Language'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('App Language'));
     await tester.pumpAndSettle();
 

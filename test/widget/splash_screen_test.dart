@@ -1,11 +1,17 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifeliensclub/screens/splash_screen.dart';
 
+import '../firebase_test_helper.dart';
 import 'test_localization_helper.dart';
 
 void main() {
-  setUpAll(initializeLocalizationForTests);
+  setUpAll(() async {
+    setupFirebaseAuthMocks();
+    await Firebase.initializeApp();
+    await initializeLocalizationForTests();
+  });
 
   testWidgets('renders the brand name/subtitle and a progress indicator', (tester) async {
     // Deliberately avoid pumpAndSettle/waiting 3.5s here: SplashScreen navigates

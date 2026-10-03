@@ -1,19 +1,23 @@
 // Smoke test for the real app entry point (lib/main.dart's CarwashCommunityApp).
 //
-// This intentionally does not initialize Firebase (widget tests can't talk to
-// real Firebase), so it only exercises the initial frame: SplashScreen, which
-// is the only screen that renders before anything touches Firebase.
+// Firebase runs against an in-memory fake (see firebase_test_helper.dart) —
+// enough for SplashScreen's FirebaseAuth session check, but not for the real
+// screens behind it, so this only exercises the initial frame.
 
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lifeliensclub/main.dart';
 
+import 'firebase_test_helper.dart';
+
 void main() {
   setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
+    setupFirebaseAuthMocks();
+    await Firebase.initializeApp();
     SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
   });

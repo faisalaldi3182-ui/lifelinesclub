@@ -30,7 +30,13 @@
     "justNow": "الآن",
     "minutesAgo": "منذ {count} دقيقة",
     "hoursAgo": "منذ {count} ساعة",
-    "daysAgo": "منذ {count} يوم"
+    "daysAgo": "منذ {count} يوم",
+    "unreadCount": "{count} غير مقروء",
+    "today": "اليوم",
+    "yesterday": "الأمس",
+    "older": "أقدم",
+    "deleted": "تم حذف الإشعار",
+    "undo": "تراجع"
   },
   "completeProfile": {
     "title": "استكمال البيانات",

@@ -5,12 +5,13 @@ import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 
 import '../models/course_video.dart';
 import 'loyalty_title_badge.dart';
+import 'load_error_view.dart';
 
 // أقسام الشاشة الرئيسية — منفصلة عن home_screen.dart حتى يبقى ترتيب الشاشة
 // نفسه مقروءاً في مكان واحد (_buildHomeBodyContent).
 
 /// القسم الأول: ترحيب صغير، وتحته في صف واحد: اسم العميل + شارة العضوية +
-/// زر الماسح (QR).
+/// زر الماسح (QR) — يظهر فقط إذا مُرِّر [onScanTap] (المغاسل والأدمن).
 class HomeGreetingHeader extends StatelessWidget {
   const HomeGreetingHeader({
     super.key,
@@ -18,17 +19,18 @@ class HomeGreetingHeader extends StatelessWidget {
     required this.completedOrders,
     required this.accentColor,
     required this.mutedColor,
-    required this.onScanTap,
+    this.onScanTap,
   });
 
   final String userName;
   final int completedOrders;
   final Color accentColor;
   final Color mutedColor;
-  final VoidCallback onScanTap;
+  final VoidCallback? onScanTap;
 
   @override
   Widget build(BuildContext context) {
+    final VoidCallback? onScanTap = this.onScanTap;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -71,27 +73,29 @@ class HomeGreetingHeader extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 12),
-            Tooltip(
-              message: 'home.scanQr'.tr(),
-              child: Material(
-                color: accentColor,
-                borderRadius: BorderRadius.circular(14),
-                child: InkWell(
-                  onTap: onScanTap,
+            if (onScanTap != null) ...[
+              const SizedBox(width: 12),
+              Tooltip(
+                message: 'home.scanQr'.tr(),
+                child: Material(
+                  color: accentColor,
                   borderRadius: BorderRadius.circular(14),
-                  child: const SizedBox(
-                    width: 46,
-                    height: 46,
-                    child: Icon(
-                      Icons.qr_code_scanner,
-                      color: Colors.black,
-                      size: 24,
+                  child: InkWell(
+                    onTap: onScanTap,
+                    borderRadius: BorderRadius.circular(14),
+                    child: const SizedBox(
+                      width: 46,
+                      height: 46,
+                      child: Icon(
+                        Icons.qr_code_scanner,
+                        color: Colors.black,
+                        size: 24,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ],
@@ -205,6 +209,9 @@ class _HomeAcademyVideosStripState extends State<HomeAcademyVideosStrip> {
       child: StreamBuilder<QuerySnapshot>(
         stream: _videosStream,
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return LoadErrorView(error: snapshot.error, compact: true);
+          }
           if (snapshot.connectionState == ConnectionState.waiting) {
             return Center(
               child: CircularProgressIndicator(color: widget.accentColor),
@@ -271,7 +278,9 @@ class _HomeAcademyVideosStripState extends State<HomeAcademyVideosStrip> {
                             size: 36,
                           )
                         : Image.network(
-                            YoutubePlayerController.getThumbnail(videoId: videoId),
+                            YoutubePlayerController.getThumbnail(
+                              videoId: videoId,
+                            ),
                             fit: BoxFit.cover,
                             errorBuilder: (context, error, stackTrace) => Icon(
                               Icons.video_library_rounded,

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/offer_model.dart';
+import '../widgets/load_error_view.dart';
 
 class OffersScreen extends StatefulWidget {
   final String userRole;
@@ -114,6 +115,9 @@ class _OffersScreenState extends State<OffersScreen> {
             child: StreamBuilder<List<OfferModel>>(
               stream: _offersStream,
               builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return LoadErrorView(error: snapshot.error);
+                }
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return Center(
                     child: CircularProgressIndicator(

@@ -7,6 +7,7 @@ import '../core/home_layout.dart';
 import '../models/offer_rule_model.dart';
 import '../models/product_model.dart';
 import '../widgets/dynamic_banner_slider.dart';
+import '../widgets/load_error_view.dart';
 
 class ProductsScreen extends StatefulWidget {
   final String userName;
@@ -354,6 +355,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
     return StreamBuilder<QuerySnapshot>(
       stream: _productsStream,
       builder: (context, snapshot) {
+        // فشل التحميل: الأيقونة تبقى لكن السلة معطّلة — فتحها بلا بيانات
+        // المنتجات يعرض أسعاراً خاطئة.
+        final bool productsFailed = snapshot.hasError;
         final docs = snapshot.data?.docs ?? [];
         final List<ProductModel> allProducts = docs.map((doc) {
           return ProductModel.fromFirestore(
@@ -365,6 +369,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
         return StreamBuilder<QuerySnapshot>(
           stream: _offerRulesStream,
           builder: (context, offerRulesSnapshot) {
+            final bool loadFailed =
+                productsFailed || offerRulesSnapshot.hasError;
             final List<OfferRuleModel> offerRules =
                 (offerRulesSnapshot.data?.docs ?? [])
                     .map(OfferRuleModel.fromFirestore)
@@ -379,7 +385,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     color: neonYellow,
                     size: 26,
                   ),
-                  onPressed: () => _openCartScreen(allProducts, offerRules),
+                  onPressed: loadFailed
+                      ? null
+                      : () => _openCartScreen(allProducts, offerRules),
                 ),
                 if (totalItems > 0)
                   Positioned(
@@ -502,6 +510,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
             child: StreamBuilder<QuerySnapshot>(
               stream: _productsStream,
               builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return LoadErrorView(error: snapshot.error);
+                }
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return Center(
                     child: CircularProgressIndicator(color: neonYellow),
@@ -562,6 +573,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 return StreamBuilder<QuerySnapshot>(
                   stream: _offerRulesStream,
                   builder: (context, offerRulesSnapshot) {
+                    // بدون قواعد العروض تظهر أسعار بلا خصومها — خطأ لا نخفيه.
+                    if (offerRulesSnapshot.hasError) {
+                      return LoadErrorView(error: offerRulesSnapshot.error);
+                    }
                     final Map<String, OfferRuleModel> offerRulesByTarget = {
                       for (final rule
                           in (offerRulesSnapshot.data?.docs ?? []).map(

@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/home_layout.dart';
 import '../models/agent_model.dart';
+import '../widgets/load_error_view.dart';
 
 // ==========================================
 // الثوابت والألوان (Constants & Colors)
@@ -310,6 +311,9 @@ class _AgentsScreenState extends State<AgentsScreen> {
       body: StreamBuilder<List<AgentModel>>(
         stream: _agentsStream,
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return LoadErrorView(error: snapshot.error);
+          }
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(color: _AgentColors.neonColor),

@@ -15,7 +15,9 @@
     "confirm": "Confirm",
     "close": "Close",
     "retry": "Retry",
-    "search": "Search"
+    "search": "Search",
+    "loadError": "Something went wrong, please try again",
+    "loadErrorHint": "Check your internet connection and try again."
   },
   "splash": {
     "brandName": "LIFELINES",
@@ -42,27 +44,10 @@
     "title": "Complete Profile",
     "welcomeMessage": "Welcome! Please complete your profile to continue",
     "subtitle": "Please complete your profile to continue",
-    "nameLabel": "Name (or Car Wash Name)",
+    "nameLabel": "Car wash or business name",
     "nameRequired": "Name is required",
-    "accountTypeLabel": "Select account type:",
-    "accountTypeCustomer": "Customer (Car Owner)",
-    "accountTypeBusiness": "Car Wash Owner / Business",
     "saveButton": "Save & Continue",
     "saveError": "An error occurred while saving your data, please try again later"
-  },
-  "quickReorder": {
-    "title": "Quick Reorder",
-    "orderNumberLabel": "Order #REQ-8102",
-    "orderDateLabel": "Order date: June 10, 2026",
-    "previouslyOrderedProducts": "Previously ordered products:",
-    "itemsSummaryMock": "5 × Life Lines Blue Shampoo 20L\n2 × D2 Interior Dressing 20L\n1 × C6 Degreaser 25L",
-    "confirmReorderButton": "Confirm & Reorder via WhatsApp",
-    "whatsappOpenFailed": "Could not open WhatsApp, please make sure it's installed.",
-    "whatsappError": "An error occurred while opening WhatsApp.",
-    "whatsappGreeting": "Peace be upon you,",
-    "whatsappReorderLine": "I would like to reorder the same quantities as previous order #{orderId}:",
-    "whatsappNameLabel": "Name:",
-    "whatsappPhoneLabel": "Phone:"
   },
   "quotationHistory": {
     "title": "Order History & Reorder",
@@ -155,16 +140,21 @@
     "phoneLabel": "Phone Number",
     "phoneRequired": "Phone number is required",
     "sendOtpButton": "Send Verification Code",
-    "quickLoginButton": "⚡ Quick Login (Skip Verification)",
     "otpLabel": "Verification Code (OTP)",
     "confirmButton": "Confirm Login",
     "editPhoneButton": "Edit Phone Number",
-    "quickLoginFailed": "Quick login failed: {error}",
     "otpSendFailed": "Failed to send code: {error}",
     "unexpectedError": "An unexpected error occurred",
     "otpInvalidLength": "Please enter a valid 6-digit code",
     "otpInvalidOrExpired": "Invalid or expired code",
-    "signInFailed": "Sign in failed"
+    "signInFailed": "Sign in failed",
+    "consentPrefix": "By continuing, you agree to the ",
+    "consentAnd": " and the ",
+    "consentSuffix": ".",
+    "businessOnlyMessage": "Sorry, the app is currently available to car wash owners only. Customer services are launching soon.",
+    "businessOnlyDeleteButton": "Delete my account and data",
+    "businessOnlySignOutButton": "Log out",
+    "accountDeletedMessage": "Your account and data have been permanently deleted."
   },
   "adminGuard": {
     "accessDeniedTitle": "Access Denied",
@@ -329,33 +319,12 @@
     "contactUs": "WhatsApp",
     "whatsappMessage": "Hello, I need help with the LIFE LIENS CLUB app.",
     "whatsappOpenFailed": "Couldn't open WhatsApp. Make sure it's installed.",
-    "whatsappError": "Something went wrong opening WhatsApp. Please try again."
-  },
-  "community": {
-    "appBarTitle": "Workshop & Experts Forum",
-    "newPostFab": "New Post",
-    "newPostTitle": "New Post in the Community",
-    "chooseCategoryLabel": "Choose category:",
-    "contentLabel": "What's on your mind or want to ask?",
-    "contentHint": "Write your inquiry details or share your achievement here...",
-    "mediaLabel": "Image or video link (optional)",
-    "publishButton": "Publish Post",
-    "publishSuccess": "Your post has been published successfully!",
-    "noDiscussionsYet": "No discussions yet, be the first to join!",
-    "noPostsInCategory": "No posts in this category",
-    "defaultUserName": "User",
-    "justNow": "Just now",
-    "likesCount": "{count} likes",
-    "viewComments": "View Comments",
-    "postDetailsTitle": "Post Details",
-    "commentsTitle": "Comments",
-    "noCommentsYet": "No comments yet, be the first to comment!",
-    "commentHint": "Write a comment...",
-    "categoryAll": "All",
-    "categoryWorkshopInquiries": "Workshop Inquiries",
-    "categoryShowcase": "Showcase",
-    "categoryTipsOffers": "Tips & Offers",
-    "categoryGeneral": "General"
+    "whatsappError": "Something went wrong opening WhatsApp. Please try again.",
+    "profileMissingTitle": "We couldn't find your account details",
+    "profileMissingMessage": "Your account details look incomplete or were removed. Complete your profile to continue, or log out.",
+    "profileLoadFailedTitle": "Couldn't load your account",
+    "completeProfileButton": "Complete profile",
+    "retryButton": "Try again"
   },
   "offers": {
     "title": "Coupons & Offers",
@@ -432,7 +401,7 @@
     "aboutTitle": "Technical Support & About",
     "aboutContent": "We are here to answer your questions and resolve any issue you may encounter while using the app.\n\nContact us:\n- Email: support@lifelines.sa\n- WhatsApp: 966532445349",
     "privacyTitle": "Privacy Policy",
-    "privacyContent": "At Lifelines, your privacy is of the utmost importance to us. This Policy explains how we collect, use, and protect your personal information when you use our application.\n\n1. Information We Collect:\nWe may collect the following information to provide our services and improve your experience:\n- Mobile phone number (as the primary means of signing in to the app).\n- Personal information you voluntarily provide (such as your name and email address).\n- Business documents you upload to verify your account (Commercial Registration, Tax Card, National Address).\n- Geographic location coordinates of your business, when you set your location in the app.\n- Notification tokens, used to send alerts related to your orders and our services.\n- Usage data (how you interact with the app, used to improve performance).\n- Device information (such as operating system and app version).\n\n2. How We Use Your Information:\nWe use your data solely to provide and maintain the app's services, respond to your inquiries through technical support, and send necessary service-related updates.\n\n3. Data Sharing:\nWe do not sell or rent your personal information to any third party. We may share certain data only with trusted service providers who help us operate the app, and who are bound to keep it confidential.\n\n4. Your Rights:\nYou may, at any time, request access to, correction of, or permanent deletion of your personal data from our systems by contacting us.",
+    "privacyContent": "At Lifelines, your privacy is of the utmost importance to us. This Policy explains how we collect, use, and protect your personal information when you use our application.\n\n1. Information We Collect:\nWe may collect the following information to provide our services and improve your experience:\n- Mobile phone number (as the primary means of signing in to the app).\n- Information you voluntarily provide (such as your name or business name).\n- Business documents you upload to verify your account (Commercial Registration, Tax Card, National Address).\n- Geographic location coordinates of your business, when you set your location in the app.\n- Your current location, to show the distributors nearest to you (used on your device only and never stored by us).\n- Notification tokens, used to send alerts related to your orders and our services.\n- Usage data (how you interact with the app, used to improve performance).\n- Device information (such as operating system and app version).\n\n2. How We Use Your Information:\nWe use your data solely to provide and maintain the app's services, respond to your inquiries through technical support, and send necessary service-related updates.\n\n3. Data Sharing:\nWe do not sell or rent your personal information to any third party. We may share certain data only with trusted service providers who help us operate the app, and who are bound to keep it confidential.\n\n4. Your Rights and Account Deletion:\nYou may access or correct your personal data at any time. You can delete your account and data immediately from within the app via: My Account → Delete account. This includes your personal data, wallet balance, points and business documents.\n\nRecords of orders and financial transactions may be retained for as long as required for legal and business purposes, and are then deleted.",
     "termsTitle": "Terms of Use",
     "termsContent": "By using the Lifelines app, you fully agree to be bound by these Terms and Conditions. If you do not agree with any part of these Terms, please do not use the app.\n\n1. Use of the App:\nYou undertake to use the app for lawful purposes only, and you agree not to:\n- Use the app in any manner that violates local or international laws or regulations.\n- Attempt to interfere with the app's security or gain unauthorized access to our servers.\n- Reproduce, copy, or exploit any part of the app for commercial purposes without our prior written consent.\n\n2. Intellectual Property:\nAll copyrights, trademarks, designs, and any other intellectual property rights in the app are the exclusive property of the Lifelines team. You may not use them in any way without prior permission.\n\n3. Disclaimer:\nThe app is provided \"as is\" without any warranties, express or implied. We shall not be liable for any direct or indirect damages arising from the use of, or inability to use, the app.\n\n4. Changes to the Terms:\nWe reserve the right to modify or change these Terms at any time. We will notify you of any material changes, and your continued use of the app constitutes acceptance of the revised Terms.",
     "linkOpenFailed": "Couldn't open the link. Make sure the appropriate app is installed on your device."
@@ -463,6 +432,13 @@
     "appLanguage": "App Language",
     "logout": "Log Out",
     "walletTitle": "My wallet",
-    "walletSubtitle": "Your balance and transactions"
+    "walletSubtitle": "Your balance and transactions",
+    "deleteAccount": "Delete account",
+    "deleteAccountSubtitle": "Permanently delete your account and all your data",
+    "deleteAccountTitle": "Delete your account permanently?",
+    "deleteAccountWarning": "Your account, personal data, wallet balance, points and business documents will be permanently deleted.\n\nThis action cannot be undone.",
+    "deleteAccountCancel": "Cancel",
+    "deleteAccountConfirm": "Delete my account",
+    "deleteAccountFailed": "Couldn't delete your account. Check your connection and try again."
   }
 }

@@ -6,6 +6,8 @@ import 'edit_business_profile_screen.dart';
 import 'agents_screen.dart';
 import 'wallet_screen.dart';
 import 'static_info_screen.dart';
+import '../services/account_service.dart';
+import '../widgets/delete_account_flow.dart';
 import '../core/home_layout.dart';
 import '../widgets/loyalty_title_badge.dart';
 
@@ -18,6 +20,12 @@ class ProfileScreen extends StatefulWidget {
   final int loyaltyPoints;
   final VoidCallback onLogout;
 
+  /// ينفّذ الحذف الفعلي — قابل للاستبدال في الاختبارات.
+  final Future<void> Function() deleteAccount;
+
+  /// يُستدعى بعد نجاح الحذف (الانتقال لشاشة الدخول).
+  final VoidCallback? onAccountDeleted;
+
   const ProfileScreen({
     super.key,
     required this.userName,
@@ -27,6 +35,8 @@ class ProfileScreen extends StatefulWidget {
     this.walletBalance = 0,
     this.loyaltyPoints = 0,
     required this.onLogout,
+    this.deleteAccount = AccountService.deleteCurrentAccount,
+    this.onAccountDeleted,
   });
 
   @override
@@ -449,10 +459,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
               widget.onLogout,
               isLogout: true,
             ),
+
+            // ==========================================
+            // حذف الحساب نهائياً
+            // ==========================================
+            _buildProfileOption(
+              Icons.delete_forever_rounded,
+              'profile.deleteAccount'.tr(),
+              'profile.deleteAccountSubtitle'.tr(),
+              _confirmDeleteAccount,
+              isLogout: true,
+            ),
           ],
         ),
       ),
     );
+  }
+
+  // ==========================================
+  // حذف الحساب (شرط أبل): تأكيد ← حذف عبر Cloud Function ← شاشة الدخول
+  // ==========================================
+  Future<void> _confirmDeleteAccount() async {
+    final bool deleted = await runDeleteAccountFlow(
+      context,
+      deleteAccount: widget.deleteAccount,
+    );
+    if (deleted) widget.onAccountDeleted?.call();
   }
 
   // ==========================================

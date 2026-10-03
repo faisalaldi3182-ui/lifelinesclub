@@ -6,6 +6,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/access_policy.dart';
 import '../core/home_layout.dart';
 import '../core/loyalty_utils.dart';
 import '../core/push_notification_service.dart';
@@ -18,6 +19,7 @@ import 'admin/admin_guard.dart';
 
 // استدعاء جميع شاشات التطبيق
 import 'login_screen.dart';
+import 'complete_profile_screen.dart';
 import 'education_screen.dart';
 import 'products_screen.dart';
 import 'agents_screen.dart';
@@ -25,6 +27,7 @@ import 'profile_screen.dart';
 import 'offers_screen.dart';
 import 'notifications_screen.dart';
 import 'wallet_screen.dart';
+import '../widgets/load_error_view.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -44,6 +47,13 @@ class _HomeScreenState extends State<HomeScreen> {
   int loyaltyPoints = 0;
 
   bool isLoading = true;
+
+  // مستند المستخدم غير موجود (حُذف من لوحة التحكم مثلاً) أو تعذّرت قراءته —
+  // بدونهما يبقى isLoading للأبد. تُعرض واجهة في مكانها بدل التنقّل التلقائي،
+  // لأن حذف الحساب يحذف المستند قبل Auth، والتنقّل هنا كان سيتصادم مع نافذة
+  // انتظار الحذف ومع انتقالها لشاشة الدخول.
+  bool _profileMissing = false;
+  bool _profileLoadFailed = false;
   int _currentIndex = 0;
 
   // الاستماع لمستند المستخدم مباشرة حتى تظهر النقاط/الرصيد/اللقب فور
@@ -112,9 +122,26 @@ class _HomeScreenState extends State<HomeScreen> {
         .snapshots()
         .listen(
           (userDoc) {
-            if (!mounted || !userDoc.exists) return;
+            if (!mounted) return;
+            if (!userDoc.exists) {
+              setState(() {
+                isLoading = false;
+                _profileMissing = true;
+              });
+              return;
+            }
             final data = userDoc.data();
+
+            // B2B: جلسة محفوظة لحساب عميل قديم تمر من AuthWrapper مباشرة إلى
+            // هنا دون شاشة الدخول — نفس فحص LoginScreen (انظر AccessPolicy).
+            if (!AccessPolicy.canUseApp(data?['role'] as String?)) {
+              _blockAccount();
+              return;
+            }
+
             setState(() {
+              _profileMissing = false;
+              _profileLoadFailed = false;
               userName = data?['name'] ?? 'home.defaultUserName'.tr();
               userRole = data?['role'] ?? 'customer';
               walletBalance = (data?['wallet_balance'] ?? 0).toDouble();
@@ -131,8 +158,13 @@ class _HomeScreenState extends State<HomeScreen> {
               PushNotificationService.syncTokenForUser(user!.uid);
             }
           },
-          onError: (_) {
-            if (mounted) setState(() => isLoading = false);
+          onError: (Object e) {
+            debugPrint('❌ [HomeScreen] User doc stream error: $e');
+            if (!mounted) return;
+            setState(() {
+              isLoading = false;
+              _profileLoadFailed = true;
+            });
           },
         );
   }
@@ -194,6 +226,9 @@ class _HomeScreenState extends State<HomeScreen> {
         _goToTab(0);
     }
   }
+
+  bool get _canRedeemCoupons =>
+      userRole == 'car_wash' || userRole == 'admin';
 
   void _goToTab(int index) => setState(() => _currentIndex = index);
 
@@ -300,6 +335,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!isLoading && (_profileMissing || _profileLoadFailed)) {
+      return _buildAccountProblemView();
+    }
+
     if (isLoading) {
       return Scaffold(
         backgroundColor: bgColor,
@@ -329,6 +368,10 @@ class _HomeScreenState extends State<HomeScreen> {
         walletBalance: walletBalance,
         loyaltyPoints: loyaltyPoints,
         onLogout: _logout,
+        onAccountDeleted: () => Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (context) => const LoginScreen()),
+          (route) => false,
+        ),
       ),
     ];
 
@@ -524,6 +567,122 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // ============================================================
+  // ACCOUNT PROBLEM (missing / unreadable user document)
+  // ============================================================
+  Widget _buildAccountProblemView() {
+    final bool missing = _profileMissing;
+    return Scaffold(
+      backgroundColor: bgColor,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  missing
+                      ? Icons.person_off_rounded
+                      : Icons.cloud_off_rounded,
+                  color: textGrey,
+                  size: 64,
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  missing
+                      ? 'home.profileMissingTitle'.tr()
+                      : 'home.profileLoadFailedTitle'.tr(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  missing
+                      ? 'home.profileMissingMessage'.tr()
+                      : 'common.loadErrorHint'.tr(),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: textGrey, fontSize: 13, height: 1.5),
+                ),
+                const SizedBox(height: 28),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: neonColor,
+                      foregroundColor: Colors.black,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: missing ? _goToCompleteProfile : _retryLoadProfile,
+                    child: Text(
+                      missing
+                          ? 'home.completeProfileButton'.tr()
+                          : 'home.retryButton'.tr(),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextButton(
+                  onPressed: _signOutToLogin,
+                  child: Text(
+                    'profile.logout'.tr(),
+                    style: TextStyle(color: textGrey),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // لا تسجيل خروج هنا: شاشة الدخول تعرض نافذة المنع والمستخدم ما زال مسجّلاً،
+  // ليتمكن من اختيار حذف حسابه (يحتاج جلسة صالحة) أو تسجيل الخروج.
+  Future<void> _blockAccount() async {
+    await _userDocSub?.cancel();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (context) => const LoginScreen(showBusinessOnlyNotice: true),
+      ),
+      (route) => false,
+    );
+  }
+
+  void _goToCompleteProfile() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (context) => const CompleteProfileScreen()),
+    );
+  }
+
+  void _retryLoadProfile() {
+    setState(() {
+      isLoading = true;
+      _profileLoadFailed = false;
+    });
+    _fetchUserData();
+  }
+
+  Future<void> _signOutToLogin() async {
+    await FirebaseAuth.instance.signOut();
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (context) => const LoginScreen()),
+      (route) => false,
+    );
+  }
+
+  // ============================================================
   // FAST BACKGROUND AURORA EFFECT
   // ============================================================
   Widget _buildHomeWithAurora() {
@@ -610,7 +769,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 completedOrders: completedOrders,
                 accentColor: neonColor,
                 mutedColor: textGrey,
-                onScanTap: _openScanner,
+                // استرداد كوبونات العملاء للمغاسل والأدمن فقط (مطابق لـ firestore.rules)
+                onScanTap: _canRedeemCoupons ? _openScanner : null,
               ),
             ),
             // كارت الرصيد مخفي حالياً — الكود محفوظ في _buildPointsWalletCard.
@@ -683,6 +843,9 @@ class _HomeScreenState extends State<HomeScreen> {
       child: StreamBuilder<QuerySnapshot>(
         stream: _popularProductsStream,
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return LoadErrorView(error: snapshot.error, compact: true);
+          }
           if (snapshot.connectionState == ConnectionState.waiting) {
             return Center(child: CircularProgressIndicator(color: neonColor));
           }

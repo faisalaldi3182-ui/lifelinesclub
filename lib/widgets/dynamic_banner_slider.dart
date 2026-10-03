@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/banner_model.dart';
 import '../screens/offers_screen.dart';
 import '../screens/products_screen.dart';
+import 'load_error_view.dart';
 
 /// سلايدر البانرات الترويجية — ويدجت عامة قابلة لإعادة الاستخدام في أي
 /// شاشة، تقرأ إعلاناتها من مجموعة `banners` في Firestore وتُصفّيها حسب
@@ -139,6 +140,9 @@ class _DynamicBannerSliderState extends State<DynamicBannerSlider> {
           .where('is_active', isEqualTo: true)
           .snapshots(),
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return LoadErrorView(error: snapshot.error, compact: true);
+        }
         final docs = snapshot.data?.docs ?? [];
         // لا نعرض أي شيء (بدل رسالة خطأ/تحميل) حال عدم توفر بانرات نشطة
         // لهذا المكان — القسم بأكمله اختياري بطبيعته.

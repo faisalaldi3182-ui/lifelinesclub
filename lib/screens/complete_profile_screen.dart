@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/access_policy.dart';
 import 'home_screen.dart';
 
 class CompleteProfileScreen extends StatefulWidget {
@@ -15,7 +16,6 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _nameController = TextEditingController();
 
-  String _accountType = 'customer'; // القيمة الافتراضية: عميل
   bool _isLoading = false;
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -50,7 +50,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
           'uid': user.uid,
           'name': _nameController.text.trim(),
           'phone': user.phoneNumber ?? '',
-          'role': _accountType, // 'customer' أو 'car_wash'
+          // B2B: كل حساب جديد صاحب مغسلة/عمل — لا اختيار لنوع الحساب
+          'role': AccessPolicy.registrationRole,
           'created_at': FieldValue.serverTimestamp(),
         });
 
@@ -178,80 +179,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                       ? 'completeProfile.nameRequired'.tr()
                       : null,
                 ),
-                const SizedBox(height: 30),
-
-                // اختيار نوع الحساب
-                Text(
-                  'completeProfile.accountTypeLabel'.tr(),
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                Container(
-                  decoration: BoxDecoration(
-                    color: cardDark,
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.05),
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Theme(
-                    data: Theme.of(context).copyWith(
-                      unselectedWidgetColor:
-                          textDim, // لون أزرار الراديو غير المحددة
-                    ),
-                    child: Column(
-                      children: [
-                        RadioListTile<String>(
-                          title: Text(
-                            'completeProfile.accountTypeCustomer'.tr(),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                            ),
-                          ),
-                          value: 'customer',
-                          groupValue: _accountType,
-                          activeColor: neonYellow,
-                          onChanged: (String? value) {
-                            if (value != null) {
-                              setState(() => _accountType = value);
-                            }
-                          },
-                        ),
-                        Divider(
-                          height: 1,
-                          color: Colors.white.withValues(alpha: 0.05),
-                        ),
-                        RadioListTile<String>(
-                          title: Text(
-                            'completeProfile.accountTypeBusiness'.tr(),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                            ),
-                          ),
-                          value: 'car_wash',
-                          groupValue: _accountType,
-                          activeColor: neonYellow,
-                          onChanged: (String? value) {
-                            if (value != null) {
-                              setState(() => _accountType = value);
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 32), // مسافة ثابتة بديلة للـ Spacer
+                const SizedBox(height: 32),
                 // زر الحفظ
                 SizedBox(
                   height: 52,

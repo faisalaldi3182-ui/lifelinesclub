@@ -1,17 +1,35 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart'; // إضافة الحزمة
+import '../core/access_policy.dart';
 import '../core/push_notification_service.dart';
+import '../services/account_service.dart';
+import '../widgets/delete_account_flow.dart';
 import 'home_screen.dart';
 import 'complete_profile_screen.dart';
+import 'static_info_screen.dart';
+
+enum _BlockedAccountChoice { signOut, deleteAccount }
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({
+    super.key,
+    this.showBusinessOnlyNotice = false,
+    this.deleteAccount = AccountService.deleteCurrentAccount,
+    this.signOutBlockedAccount = AccountService.signOutBlockedAccount,
+  });
+
+  /// تُفتح الشاشة لحساب عميل قديم ما زال مسجّلاً (من جلسة محفوظة —
+  /// HomeScreen) — تعرض له نافذة المنع فوراً.
+  final bool showBusinessOnlyNotice;
+
+  /// قابلة للاستبدال في الاختبارات.
+  final Future<void> Function() deleteAccount;
+  final Future<void> Function() signOutBlockedAccount;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -38,52 +56,20 @@ class _LoginScreenState extends State<LoginScreen> {
   final Color textDim = const Color(0xFF8E8E93);
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.showBusinessOnlyNotice) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _handleBlockedAccount(),
+      );
+    }
+  }
+
+  @override
   void dispose() {
     _phoneController.dispose();
     _otpController.dispose();
     super.dispose();
-  }
-
-  // الدخول السريع المباشر (لتخطي الحظر وتسليم الشغل فوراً)
-  Future<void> _quickBypassLogin() async {
-    setState(() => _isLoading = true);
-    try {
-      // محاولة تسجيل دخول مجهول أو توثيق افتراضي للتخطي السريع
-      User? user = _auth.currentUser;
-      if (user == null) {
-        UserCredential creds = await _auth.signInAnonymously();
-        user = creds.user;
-      }
-
-      if (user != null && mounted) {
-        DocumentSnapshot userDoc = await _firestore
-            .collection('users')
-            .doc(user.uid)
-            .get();
-
-        if (!mounted) return;
-        setState(() => _isLoading = false);
-
-        if (userDoc.exists) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (context) => const HomeScreen()),
-          );
-        } else {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const CompleteProfileScreen(),
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      setState(() => _isLoading = false);
-      _showError(
-        'login.quickLoginFailed'.tr(namedArgs: {'error': e.toString()}),
-      );
-    }
   }
 
   Future<void> _sendOtp() async {
@@ -110,9 +96,6 @@ class _LoginScreenState extends State<LoginScreen> {
         },
         verificationFailed: (FirebaseAuthException e) {
           debugPrint('❌ verifyPhoneNumber failed: [${e.code}] ${e.message}');
-          if (Platform.isIOS && e.code == 'internal-error') {
-            _showNativePhoneAuthDiagnostics(phoneNumber);
-          }
           if (mounted) {
             setState(() => _isLoading = false);
             // رمز الخطأ يظهر للمستخدم لتسهيل الدعم الفني
@@ -197,6 +180,23 @@ class _LoginScreenState extends State<LoginScreen> {
             .doc(user.uid)
             .get();
 
+        // B2B: حسابات العملاء القديمة تُمنع من الدخول (انظر AccessPolicy).
+        // الحساب الجديد (بلا مستند) يكمل التسجيل كمغسلة تلقائياً.
+        if (userDoc.exists) {
+          final data = userDoc.data() as Map<String, dynamic>?;
+          if (!AccessPolicy.canUseApp(data?['role'] as String?)) {
+            if (!mounted) return;
+            setState(() {
+              _isLoading = false;
+              _otpSent = false;
+              _otpController.clear();
+            });
+            // يبقى مسجّلاً حتى يختار: حذف الحساب يحتاج جلسة صالحة على السيرفر
+            await _handleBlockedAccount();
+            return;
+          }
+        }
+
         if (mounted) {
           setState(() => _isLoading = false);
 
@@ -227,36 +227,133 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  // تشخيص مؤقت (iOS): يعرض تفاصيل الخطأ الأصلي التي تُسقطها إضافة firebase_auth.
-  // انظر registerPhoneAuthDiagnostics في AppDelegate.swift. يُحذف بعد حل المشكلة.
-  Future<void> _showNativePhoneAuthDiagnostics(String phoneNumber) async {
-    String report;
-    try {
-      report = await const MethodChannel('lifelines/phone_auth_diagnostics')
-              .invokeMethod<String>('verifyPhoneNumber', phoneNumber) ??
-          'null';
-    } catch (e) {
-      report = 'Diagnostics failed: $e';
-    }
-    debugPrint('🔎 Phone auth diagnostics:\n$report');
-    if (!mounted) return;
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Phone auth diagnostics'),
-        content: SingleChildScrollView(child: SelectableText(report)),
-        actions: [
-          TextButton(
-            onPressed: () => Clipboard.setData(ClipboardData(text: report)),
-            child: const Text('Copy'),
+  /// "بالمتابعة، أنت توافق على شروط الاستخدام وسياسة الخصوصية" — الرابطان
+  /// يفتحان نفس الصفحات الموجودة في شاشة الحساب.
+  Widget _buildLegalConsent() {
+    final TextStyle baseStyle = TextStyle(
+      color: textDim,
+      fontSize: 11.5,
+      height: 1.6,
+    );
+
+    InlineSpan link(String titleKey, String contentKey) => WidgetSpan(
+      alignment: PlaceholderAlignment.baseline,
+      baseline: TextBaseline.alphabetic,
+      child: GestureDetector(
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                StaticInfoScreen(title: titleKey.tr(), contentKey: contentKey),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('OK'),
+        ),
+        child: Text(
+          titleKey.tr(),
+          style: baseStyle.copyWith(
+            color: neonYellow,
+            fontWeight: FontWeight.bold,
           ),
-        ],
+        ),
       ),
     );
+
+    return Text.rich(
+      TextSpan(
+        style: baseStyle,
+        children: [
+          TextSpan(text: 'login.consentPrefix'.tr()),
+          link('staticInfo.termsTitle', 'staticInfo.termsContent'),
+          TextSpan(text: 'login.consentAnd'.tr()),
+          link('staticInfo.privacyTitle', 'staticInfo.privacyContent'),
+          TextSpan(text: 'login.consentSuffix'.tr()),
+        ],
+      ),
+      textAlign: TextAlign.center,
+    );
+  }
+
+  /// نافذة منع حساب العميل (B2B). المستخدم ما زال مسجّلاً، والنافذة لا تُغلق
+  /// إلا باختيار: تسجيل الخروج، أو حذف الحساب نهائياً (شرط أبل — كل صاحب
+  /// حساب يجب أن يستطيع حذفه، حتى لو لم يعد يصل لشاشة الحساب).
+  Future<void> _handleBlockedAccount() async {
+    while (mounted) {
+      final _BlockedAccountChoice? choice =
+          await showDialog<_BlockedAccountChoice>(
+            context: context,
+            barrierDismissible: false,
+            builder: (dialogContext) => PopScope(
+              canPop: false,
+              child: AlertDialog(
+                backgroundColor: cardDark,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                icon: Icon(
+                  Icons.storefront_rounded,
+                  color: neonYellow,
+                  size: 40,
+                ),
+                content: Text(
+                  'login.businessOnlyMessage'.tr(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, height: 1.6),
+                ),
+                actionsAlignment: MainAxisAlignment.spaceBetween,
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(
+                      dialogContext,
+                      _BlockedAccountChoice.deleteAccount,
+                    ),
+                    child: Text(
+                      'login.businessOnlyDeleteButton'.tr(),
+                      style: const TextStyle(
+                        color: Colors.redAccent,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(
+                      dialogContext,
+                      _BlockedAccountChoice.signOut,
+                    ),
+                    child: Text(
+                      'login.businessOnlySignOutButton'.tr(),
+                      style: TextStyle(
+                        color: neonYellow,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+      if (!mounted) return;
+
+      if (choice == _BlockedAccountChoice.deleteAccount) {
+        final bool deleted = await runDeleteAccountFlow(
+          context,
+          deleteAccount: widget.deleteAccount,
+        );
+        if (!mounted) return;
+        if (deleted) {
+          // يستبدل رسالة فشل سابقة (إن وُجدت) بدل أن ينتظر خلفها في الطابور
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(content: Text('login.accountDeletedMessage'.tr())),
+            );
+          return;
+        }
+        // أُلغي التأكيد أو فشل الحذف: ما زال مسجّلاً — تعود نافذة المنع.
+        continue;
+      }
+
+      await widget.signOutBlockedAccount();
+      return;
+    }
   }
 
   void _showError(String message) {
@@ -445,47 +542,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ),
                             ),
                           ),
-                          // إخفاء زر الدخول السريع
-                          Visibility(
-                            visible: false,
-                            child: Column(
-                              children: [
-                                const SizedBox(height: 16),
-                                SizedBox(
-                                  height: 48,
-                                  width: double.infinity,
-                                  child: OutlinedButton.icon(
-                                    onPressed: _isLoading
-                                        ? null
-                                        : _quickBypassLogin,
-                                    icon: Icon(
-                                      Icons.flash_on_rounded,
-                                      color: neonYellow,
-                                      size: 18,
-                                    ),
-                                    label: Text(
-                                      'login.quickLoginButton'.tr(),
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                    style: OutlinedButton.styleFrom(
-                                      side: BorderSide(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.1,
-                                        ),
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                          const SizedBox(height: 16),
+                          _buildLegalConsent(),
                         ],
 
                         // ==========================================

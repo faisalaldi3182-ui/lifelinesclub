@@ -12,6 +12,13 @@ class AuthWrapper extends StatelessWidget {
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
+        // تعذّر تحديد حالة الدخول: شاشة الدخول هي الوجهة الآمنة — منها يعيد
+        // المستخدم المحاولة بدل شاشة خطأ بلا مخرج.
+        if (snapshot.hasError) {
+          debugPrint('❌ [AuthWrapper] authStateChanges error: ${snapshot.error}');
+          return const LoginScreen();
+        }
+
         // أثناء فحص حالة تسجيل الدخول (شاشة تحميل بسيطة بثيم التطبيق)
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(

@@ -7,6 +7,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../core/coupon_utils.dart';
 // استدعاء صفحة المنتجات عشان زرار الشراء يشتغل
 import 'products_screen.dart';
+import '../widgets/load_error_view.dart';
 
 class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key, this.openScannerOnStart = false});
@@ -388,6 +389,9 @@ class _WalletScreenState extends State<WalletScreen> {
       body: StreamBuilder<DocumentSnapshot>(
         stream: _userStream,
         builder: (context, userSnapshot) {
+          if (userSnapshot.hasError) {
+            return LoadErrorView(error: userSnapshot.error);
+          }
           if (userSnapshot.connectionState == ConnectionState.waiting) {
             return Center(child: CircularProgressIndicator(color: neonYellow));
           }
@@ -397,6 +401,9 @@ class _WalletScreenState extends State<WalletScreen> {
           final double balance = (userData['wallet_balance'] ?? 0).toDouble();
           final String userName =
               userData['name'] ?? 'wallet.defaultPartnerName'.tr();
+          // استرداد كوبونات العملاء للمغاسل والأدمن فقط (مطابق لـ firestore.rules)
+          final String role = userData['role'] ?? 'customer';
+          final bool canRedeemCoupons = role == 'car_wash' || role == 'admin';
 
           return SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
@@ -410,14 +417,16 @@ class _WalletScreenState extends State<WalletScreen> {
 
                 Row(
                   children: [
-                    Expanded(
-                      child: _buildActionCard(
-                        title: 'wallet.scanDiscountCode'.tr(),
-                        icon: Icons.qr_code_scanner_rounded,
-                        onTap: _showScanCustomerCouponDialog,
+                    if (canRedeemCoupons) ...[
+                      Expanded(
+                        child: _buildActionCard(
+                          title: 'wallet.scanDiscountCode'.tr(),
+                          icon: Icons.qr_code_scanner_rounded,
+                          onTap: _showScanCustomerCouponDialog,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
+                      const SizedBox(width: 16),
+                    ],
                     Expanded(
                       child: _buildActionCard(
                         title: 'wallet.buyProducts'.tr(),
@@ -595,6 +604,9 @@ class _WalletScreenState extends State<WalletScreen> {
     return StreamBuilder<QuerySnapshot>(
       stream: _transactionsStream,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return LoadErrorView(error: snapshot.error, compact: true);
+        }
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const SizedBox();
         }

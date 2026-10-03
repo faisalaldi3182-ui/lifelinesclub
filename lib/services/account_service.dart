@@ -1,0 +1,38 @@
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// عمليات الحساب التي تتجاوز تسجيل الخروج العادي.
+class AccountService {
+  AccountService._();
+
+  /// يحذف حساب المستخدم الحالي نهائياً عبر Cloud Function `deleteUserAccount`
+  /// (Auth + مستنده ومجموعاته الفرعية + مستنداته التجارية في Storage)، ثم
+  /// ينظّف الجهاز. يرمي [FirebaseFunctionsException] إن فشل الحذف على السيرفر.
+  static Future<void> deleteCurrentAccount() async {
+    await FirebaseFunctions.instance
+        .httpsCallable('deleteUserAccount')
+        .call<void>();
+    await _signOutAndForgetDevice();
+  }
+
+  /// تسجيل خروج حساب غير مسموح له باستخدام التطبيق (عميل قديم — انظر
+  /// AccessPolicy)، مع إيقاف إشعاراته على هذا الجهاز.
+  static Future<void> signOutBlockedAccount() => _signOutAndForgetDevice();
+
+  static Future<void> _signOutAndForgetDevice() async {
+    // حذف توكن FCM يلغي اشتراكات الـ Topics على هذا الجهاز، فلا تصله
+    // إشعارات جماعية بعد خروج الحساب.
+    try {
+      await FirebaseMessaging.instance.deleteToken();
+    } catch (e) {
+      debugPrint('⚠️ Failed to delete FCM token on sign-out: $e');
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('last_login_time');
+    await FirebaseAuth.instance.signOut();
+  }
+}

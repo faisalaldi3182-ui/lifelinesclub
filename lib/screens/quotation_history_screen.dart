@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/loyalty_utils.dart';
 import '../widgets/rate_order_sheet.dart';
+import '../core/contact_info.dart';
 
 class QuotationHistoryScreen extends StatelessWidget {
   final String userName;
@@ -57,10 +58,7 @@ class QuotationHistoryScreen extends StatelessWidget {
       },
     );
 
-    const String whatsappNumber = "966545777418";
-    final Uri whatsappUri = Uri.parse(
-      "https://wa.me/$whatsappNumber?text=${Uri.encodeComponent(message)}",
-    );
+    final Uri whatsappUri = LifelinesWhatsapp.sales.uri(message: message);
 
     try {
       if (!await launchUrl(whatsappUri, mode: LaunchMode.externalApplication)) {

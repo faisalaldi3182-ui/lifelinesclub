@@ -28,6 +28,7 @@ import 'offers_screen.dart';
 import 'notifications_screen.dart';
 import 'wallet_screen.dart';
 import '../widgets/load_error_view.dart';
+import '../core/contact_info.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -254,8 +255,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _launchWhatsAppSupport() async {
-    final Uri whatsappUri = Uri.parse(
-      'https://wa.me/966545777418?text=${Uri.encodeComponent('home.whatsappMessage'.tr())}',
+    final Uri whatsappUri = LifelinesWhatsapp.support.uri(
+      message: 'home.whatsappMessage'.tr(),
     );
     try {
       if (!await launchUrl(whatsappUri, mode: LaunchMode.externalApplication)) {

@@ -10,12 +10,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/home_layout.dart';
 import '../models/agent_model.dart';
 import '../widgets/load_error_view.dart';
+import '../core/contact_info.dart';
 
 // ==========================================
 // الثوابت والألوان (Constants & Colors)
 // ==========================================
 const LatLng _defaultMapCenter = LatLng(24.7136, 46.6753);
-const String _lifelinesWhatsappNumber = '966545777418';
 
 class _AgentColors {
   static const Color bgColor = Color(0xFF0A0710);
@@ -163,8 +163,9 @@ class _AgentsScreenState extends State<AgentsScreen> {
   }
 
   Future<void> _openPartnerWhatsApp() async {
-    final Uri uri = Uri.parse(
-      'https://wa.me/$_lifelinesWhatsappNumber?text=${Uri.encodeComponent('agents.partnerCtaMessage'.tr())}',
+    // طلب الانضمام كشريك/موزّع = تواصل تجاري (المبيعات)
+    final Uri uri = LifelinesWhatsapp.sales.uri(
+      message: 'agents.partnerCtaMessage'.tr(),
     );
     await _tryLaunch(uri, mode: LaunchMode.externalApplication);
   }

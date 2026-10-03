@@ -10,6 +10,7 @@ import '../services/account_service.dart';
 import '../widgets/delete_account_flow.dart';
 import '../core/home_layout.dart';
 import '../widgets/loyalty_title_badge.dart';
+import '../core/contact_info.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String userName;
@@ -53,10 +54,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final Color textDim = const Color(0xFF8E8E93);
 
   Future<void> _contactSupport(BuildContext context) async {
-    const String whatsappNumber = "966532445349";
-    final String message = Uri.encodeComponent('profile.whatsappMessage'.tr());
-    final Uri whatsappUri = Uri.parse(
-      "https://wa.me/$whatsappNumber?text=$message",
+    final Uri whatsappUri = LifelinesWhatsapp.support.uri(
+      message: 'profile.whatsappMessage'.tr(),
     );
 
     try {
@@ -392,8 +391,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             _buildProfileOption(
               Icons.support_agent_rounded,
-              'profile.contactSales'.tr(),
-              'profile.contactSalesSubtitle'.tr(),
+              'profile.contactSupport'.tr(),
+              'profile.contactSupportSubtitle'.tr(),
               () => _contactSupport(context),
             ),
             _buildProfileOption(

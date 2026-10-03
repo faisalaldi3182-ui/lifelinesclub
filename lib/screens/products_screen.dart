@@ -8,6 +8,7 @@ import '../models/offer_rule_model.dart';
 import '../models/product_model.dart';
 import '../widgets/dynamic_banner_slider.dart';
 import '../widgets/load_error_view.dart';
+import '../core/contact_info.dart';
 
 class ProductsScreen extends StatefulWidget {
   final String userName;
@@ -1103,10 +1104,7 @@ class _CartScreenState extends State<CartScreen> {
 
       message += 'products.whatsappClosing'.tr();
 
-      const String whatsappNumber = "966532445349";
-      final Uri whatsappUri = Uri.parse(
-        "https://wa.me/$whatsappNumber?text=${Uri.encodeComponent(message)}",
-      );
+      final Uri whatsappUri = LifelinesWhatsapp.sales.uri(message: message);
 
       if (await canLaunchUrl(whatsappUri)) {
         await launchUrl(whatsappUri, mode: LaunchMode.externalApplication);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/contact_info.dart';
 
 class CartScreen extends StatefulWidget {
   final Map<String, int> cart;
@@ -87,10 +88,7 @@ class _CartScreenState extends State<CartScreen> {
       message += "ـــــــــــــــــــــــــــــــــــــــــــــــــ\n";
       message += "في انتظار عرض السعر، وشكراً لكم.";
 
-      const String whatsappNumber = "966545777418";
-      final Uri whatsappUri = Uri.parse(
-        "https://wa.me/$whatsappNumber?text=${Uri.encodeComponent(message)}",
-      );
+      final Uri whatsappUri = LifelinesWhatsapp.sales.uri(message: message);
 
       if (await canLaunchUrl(whatsappUri)) {
         await launchUrl(whatsappUri, mode: LaunchMode.externalApplication);

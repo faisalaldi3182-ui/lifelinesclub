@@ -40,6 +40,12 @@
          وتحديد موقع المنشأة في بياناتها (edit_business_profile_screen) -->
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>نستخدم موقعك لعرض أقرب موزعي منتجاتنا إليك، ولتحديد موقع منشأتك عند تعبئة بياناتها.</string>
+    <!-- مطلوبان لأن مكتبة geolocator تتضمن واجهة الموقع الدائم برمجياً (تحذير
+         أبل 90683)، رغم أن التطبيق لا يطلب إلا صلاحية "أثناء الاستخدام". -->
+    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+    <string>نستخدم موقعك لعرض أقرب موزعي منتجاتنا إليك، ولتحديد موقع منشأتك عند تعبئة بياناتها.</string>
+    <key>NSLocationAlwaysUsageDescription</key>
+    <string>نستخدم موقعك لعرض أقرب موزعي منتجاتنا إليك، ولتحديد موقع منشأتك عند تعبئة بياناتها.</string>
 
     <!-- روابط العودة الخاصة بـ Firebase للتحقق من رقم الهاتف:
          1) REVERSED_CLIENT_ID من GoogleService-Info.plist

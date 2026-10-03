@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'quotation_history_screen.dart';
 import 'edit_business_profile_screen.dart';
 import 'agents_screen.dart';
+import 'wallet_screen.dart';
 import 'static_info_screen.dart';
 import '../core/home_layout.dart';
 import '../widgets/loyalty_title_badge.dart';
@@ -343,6 +344,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         : widget.userPhone,
                   ),
                 ),
+              ),
+            ),
+            // المدخل الوحيد للمحفظة بعد إخفاء كارت الرصيد من الرئيسية
+            _buildProfileOption(
+              Icons.account_balance_wallet,
+              'profile.walletTitle'.tr(),
+              'profile.walletSubtitle'.tr(),
+              () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const WalletScreen()),
               ),
             ),
 

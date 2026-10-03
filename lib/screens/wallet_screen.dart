@@ -9,7 +9,11 @@ import '../core/coupon_utils.dart';
 import 'products_screen.dart';
 
 class WalletScreen extends StatefulWidget {
-  const WalletScreen({super.key});
+  const WalletScreen({super.key, this.openScannerOnStart = false});
+
+  /// يُفتح من زر الماسح في الشاشة الرئيسية: الكاميرا مباشرة، ثم نافذة
+  /// تأكيد استرداد الكوبون بالكود الممسوح.
+  final bool openScannerOnStart;
 
   @override
   State<WalletScreen> createState() => _WalletScreenState();
@@ -32,6 +36,21 @@ class _WalletScreenState extends State<WalletScreen> {
       .collection('transactions')
       .orderBy('created_at', descending: true)
       .snapshots();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.openScannerOnStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scanThenConfirm());
+    }
+  }
+
+  Future<void> _scanThenConfirm() async {
+    await _openBarcodeScanner();
+    if (mounted && _couponController.text.isNotEmpty) {
+      _showScanCustomerCouponDialog();
+    }
+  }
 
   // ==========================================
   // ألوان التصميم (Dark Neon)

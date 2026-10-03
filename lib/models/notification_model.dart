@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../core/notification_route.dart';
+
 /// Where tapping the notification should take the user inside the app.
 class NotificationActionType {
   static const String none = 'none';
@@ -36,6 +38,8 @@ class NotificationModel {
     required this.actionType,
     required this.actionId,
     required this.category,
+    required this.route,
+    required this.arguments,
     required this.isRead,
     required this.sentAt,
   });
@@ -47,6 +51,10 @@ class NotificationModel {
   final String actionType;
   final String? actionId;
   final String category;
+
+  /// مسار التوجيه داخل التطبيق عند الضغط (null = إشعار للقراءة فقط).
+  final String? route;
+  final Map<String, dynamic> arguments;
 
   /// Per-user state from `users/{uid}/notification_states` — never the
   /// shared notification document, which every recipient reads.
@@ -84,6 +92,9 @@ class NotificationModel {
       }
     }
 
+    final PendingNotificationRoute? destination =
+        PendingNotificationRoute.fromData(data);
+
     final String? type = stringOrNull(data['type']);
     final String category = NotificationCategory.values.contains(type)
         ? type!
@@ -102,6 +113,8 @@ class NotificationModel {
       actionType: actionType,
       actionId: stringOrNull(data['action_id']) ?? stringOrNull(data['route_id']),
       category: category,
+      route: destination?.route,
+      arguments: destination?.arguments ?? const {},
       isRead: isRead,
       sentAt: data['sent_at'] is Timestamp ? (data['sent_at'] as Timestamp).toDate() : null,
     );

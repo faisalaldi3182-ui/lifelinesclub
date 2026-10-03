@@ -23,5 +23,8 @@ void main() {
     // بدون completedOrders (افتراضياً 0) يظهر لقب "عضو جديد"
     expect(find.text('New Member'), findsOneWidget);
     expect(find.text('Manage Car Wash'), findsNothing);
+    // The wallet's only entry point now that the home balance card is hidden.
+    expect(find.text('My wallet'), findsOneWidget);
+    expect(find.text('Your balance and transactions'), findsOneWidget);
   });
 }

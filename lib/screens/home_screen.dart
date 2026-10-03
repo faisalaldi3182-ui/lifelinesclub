@@ -12,7 +12,7 @@ import '../core/push_notification_service.dart';
 import '../models/product_model.dart';
 import '../services/notification_repository.dart';
 import '../widgets/dynamic_banner_slider.dart';
-import '../widgets/loyalty_title_badge.dart';
+import '../widgets/home_sections.dart';
 import 'admin/admin_dashboard_screen.dart';
 import 'admin/admin_guard.dart';
 
@@ -74,6 +74,9 @@ class _HomeScreenState extends State<HomeScreen> {
   // ارتفاع الهيدر المخصص (الشعار + الأيقونات) بدون شريط الحالة. مصدر واحد
   // يستخدمه الـ AppBar وإزاحة المحتوى معاً حتى لا يختلفا أبداً.
   static const double _headerHeight = 76;
+
+  // كارت "الرصيد المتاح" مخفي من الرئيسية حالياً. غيّرها إلى true لإعادته.
+  static const bool _showWalletCard = false;
 
   @override
   void initState() {
@@ -166,12 +169,12 @@ class _HomeScreenState extends State<HomeScreen> {
         PushNotificationService.pendingRoute.value;
     if (pending == null || !mounted) return;
     PushNotificationService.pendingRoute.value = null;
-    _navigateForRoute(pending.route, pending.routeId);
+    _navigateForRoute(pending);
   }
 
-  void _navigateForRoute(String route, String? routeId) {
-    switch (route) {
-      case '/offers':
+  void _navigateForRoute(PendingNotificationRoute destination) {
+    switch (destination.route) {
+      case PendingNotificationRoute.offers:
         Navigator.push(
           context,
           MaterialPageRoute(
@@ -179,11 +182,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
         break;
-      case '/product':
-        _pendingProductId = routeId;
+      case PendingNotificationRoute.product:
+      case PendingNotificationRoute.products:
+        _pendingProductId = destination.routeId;
         _goToTab(1);
         break;
-      case '/academy':
+      case PendingNotificationRoute.academy:
         _goToTab(2);
         break;
       default:
@@ -216,20 +220,31 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _launchWhatsAppSupport() async {
     final Uri whatsappUri = Uri.parse(
-      "https://wa.me/966545777418?text=${Uri.encodeComponent('home.whatsappMessage'.tr())}",
+      'https://wa.me/966545777418?text=${Uri.encodeComponent('home.whatsappMessage'.tr())}',
     );
     try {
-      await launchUrl(whatsappUri, mode: LaunchMode.externalApplication);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('home.whatsappError'.tr()),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
+      if (!await launchUrl(whatsappUri, mode: LaunchMode.externalApplication)) {
+        _showSupportError('home.whatsappOpenFailed'.tr());
       }
+    } catch (_) {
+      _showSupportError('home.whatsappError'.tr());
     }
+  }
+
+  void _showSupportError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // الماسح يفتح مسار استرداد الكوبون كاملاً في المحفظة: الكاميرا ثم تأكيد
+  // الكود — شاشة QRScannerScreen وحدها تعيد الكود فقط دون استرداده.
+  void _openScanner() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const WalletScreen(openScannerOnStart: true),
+      ),
+    );
   }
 
   Future<void> _logout() async {
@@ -587,30 +602,35 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            FadeInUp(delay: 100, child: _buildWelcomeHeader()),
-            const SizedBox(height: 24),
-            FadeInUp(delay: 200, child: _buildPointsWalletCard(isCarWash)),
-            const SizedBox(height: 24),
-            FadeInUp(delay: 300, child: _buildQuickActionsRow(isCarWash)),
-            const SizedBox(height: 32),
+            // 1) الهيدر: ترحيب + (الاسم، شارة العضوية، زر الماسح)
             FadeInUp(
-              delay: 400,
-              child: DynamicBannerSlider(userRole: userRole, placement: 'home'),
-            ),
-            const SizedBox(height: 32),
-            FadeInUp(
-              delay: 500,
-              child: _buildSectionHeader(
-                title: 'home.sectionAcademyTitle'.tr(),
-                actionText: 'home.navAcademy'.tr(),
-                onAction: () => _goToTab(2),
+              delay: 100,
+              child: HomeGreetingHeader(
+                userName: userName,
+                completedOrders: completedOrders,
+                accentColor: neonColor,
+                mutedColor: textGrey,
+                onScanTap: _openScanner,
               ),
             ),
-            const SizedBox(height: 16),
-            FadeInUp(delay: 500, child: _buildDarkAcademyCard(isCarWash)),
-            const SizedBox(height: 32),
+            // كارت الرصيد مخفي حالياً — الكود محفوظ في _buildPointsWalletCard.
+            if (_showWalletCard) ...[
+              const SizedBox(height: 24),
+              FadeInUp(delay: 150, child: _buildPointsWalletCard(isCarWash)),
+            ],
+            const SizedBox(height: 24),
+            // 2) البنرات الإعلانية / العروض
             FadeInUp(
-              delay: 600,
+              delay: 200,
+              child: DynamicBannerSlider(userRole: userRole, placement: 'home'),
+            ),
+            const SizedBox(height: 28),
+            // 3) التنقل السريع
+            FadeInUp(delay: 300, child: _buildQuickNavRow()),
+            const SizedBox(height: 32),
+            // 4) المنتجات
+            FadeInUp(
+              delay: 400,
               child: _buildSectionHeader(
                 title: 'home.sectionProductsTitle'.tr(),
                 actionText: 'home.sectionProductsAction'.tr(),
@@ -618,9 +638,36 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            FadeInUp(delay: 600, child: _build3DPopularProducts()),
+            FadeInUp(delay: 400, child: _build3DPopularProducts()),
             const SizedBox(height: 32),
-            FadeInUp(delay: 700, child: _buildSupportCard()),
+            // 5) فيديوهات الأكاديمية
+            FadeInUp(
+              delay: 500,
+              child: _buildSectionHeader(
+                title: 'home.sectionAcademyTitle'.tr(),
+                actionText: 'home.sectionAcademyAction'.tr(),
+                onAction: () => _goToTab(2),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FadeInUp(
+              delay: 500,
+              child: HomeAcademyVideosStrip(
+                onVideoTap: () => _goToTab(2),
+                accentColor: neonColor,
+                mutedColor: textGrey,
+              ),
+            ),
+            const SizedBox(height: 32),
+            // 6) الدعم الفني (واتساب)
+            FadeInUp(
+              delay: 600,
+              child: HomeSupportCard(
+                onContactTap: _launchWhatsAppSupport,
+                accentColor: neonColor,
+                mutedColor: textGrey,
+              ),
+            ),
           ],
         ),
       ),
@@ -802,42 +849,6 @@ class _HomeScreenState extends State<HomeScreen> {
   // ============================================================
   // WIDGETS
   // ============================================================
-  Widget _buildWelcomeHeader() {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'home.welcomeBack'.tr(),
-                style: TextStyle(color: textGrey, fontSize: 13),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '$userName 👋',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        // Flexible يسمح للبادج بالانكماش (مع ellipsis) بدل حدوث Overflow
-        Flexible(
-          child: LoyaltyTitleBadge(
-            completedOrders: completedOrders,
-            color: neonColor,
-          ),
-        ),
-      ],
-    );
-  }
 
   Widget _buildPointsWalletCard(bool isCarWash) {
     return Container(
@@ -937,18 +948,17 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildQuickActionsRow(bool isCarWash) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        _buildQuickActionCircleItem(
-          icon: isCarWash
-              ? Icons.inventory_2_rounded
-              : Icons.storefront_rounded,
-          label: isCarWash ? 'home.navProducts'.tr() : 'home.navCarwash'.tr(),
+  Widget _buildQuickNavRow() {
+    return HomeQuickNavRow(
+      accentColor: neonColor,
+      mutedColor: textGrey,
+      items: [
+        HomeQuickNavItem(
+          icon: Icons.inventory_2_rounded,
+          label: 'home.quickProducts'.tr(),
           onTap: () => _goToTab(1),
         ),
-        _buildQuickActionCircleItem(
+        HomeQuickNavItem(
           icon: Icons.local_offer_rounded,
           label: 'home.quickOffers'.tr(),
           onTap: () => Navigator.push(
@@ -958,176 +968,12 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-        _buildQuickActionCircleItem(
+        HomeQuickNavItem(
           icon: Icons.school_rounded,
-          label: 'home.navAcademy'.tr(),
+          label: 'home.quickAcademy'.tr(),
           onTap: () => _goToTab(2),
         ),
       ],
-    );
-  }
-
-  Widget _buildQuickActionCircleItem({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        children: [
-          Container(
-            width: 70,
-            height: 70,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-            ),
-            child: Icon(icon, color: neonColor, size: 30),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: textGrey,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDarkAcademyCard(bool isCarWash) {
-    return GestureDetector(
-      onTap: () => _goToTab(2),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.03),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: neonColor.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(Icons.school_rounded, color: neonColor, size: 30),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isCarWash
-                        ? 'home.academyTitleCarwash'.tr()
-                        : 'home.academyTitleCustomer'.tr(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    isCarWash
-                        ? 'home.academyDescCarwash'.tr()
-                        : 'home.academyDescCustomer'.tr(),
-                    style: TextStyle(
-                      color: textGrey,
-                      fontSize: 12,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: LinearProgressIndicator(
-                      value: 0.65,
-                      minHeight: 6,
-                      backgroundColor: bgColor,
-                      color: neonColor,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSupportCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.03),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 50,
-            height: 50,
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(
-              Icons.support_agent_rounded,
-              color: neonColor,
-              size: 24,
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'home.supportTitle'.tr(),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'home.supportSubtitle'.tr(),
-                  style: TextStyle(color: textGrey, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          ElevatedButton(
-            onPressed: _launchWhatsAppSupport,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white.withValues(alpha: 0.1),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: Text(
-              'home.contactUs'.tr(),
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
     );
   }
 

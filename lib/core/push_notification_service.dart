@@ -9,16 +9,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// وجهة تنقّل مؤجّلة استُخرجت من ضغطة المستخدم على إشعار (foreground أو
-/// background أو حتى من حالة إغلاق كامل). الشاشة الرئيسية هي من يستهلكها
-/// فعلياً عبر [PushNotificationService.pendingRoute] لأنها الوحيدة التي
-/// تملك الـ `userRole`/`context` اللازمين للتنقّل.
-class PendingNotificationRoute {
-  const PendingNotificationRoute({required this.route, this.routeId});
+import 'notification_route.dart';
 
-  final String route;
-  final String? routeId;
-}
+export 'notification_route.dart';
 
 /// يهيّئ الإشعارات المحلية ويعرضها يدوياً عند وصول رسالة FCM والتطبيق
 /// مفتوح (foreground) — بدون هذا، رسائل FCM ذات نوع "notification" لا تظهر
@@ -34,15 +27,6 @@ class PushNotificationService {
 
   static final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
-
-  /// خريطة تحويل `action_type` (القادم من الإشعار) إلى مسار التنقّل
-  /// الداخلي الذي تفهمه [PendingNotificationRoute]/`_navigateForRoute`
-  /// في الشاشة الرئيسية.
-  static const Map<String, String> _actionTypeToRoute = {
-    'product': '/product',
-    'offer': '/offers',
-    'academy': '/academy',
-  };
 
   /// آخر وجهة deep-link لم تُنفَّذ بعد. الشاشة الرئيسية تستمع لهذا الـ
   /// ValueNotifier وتستهلكه (تُصفّره بعد التنقّل).
@@ -259,21 +243,14 @@ class PushNotificationService {
     }
   }
 
+  /// يقرأ `route` + `arguments` من الـ data payload (مع الاحتياط لـ
+  /// `action_type`/`action_id` في الرسائل الأقدم) ويؤجّل التنقّل للشاشة
+  /// الرئيسية — في حالة الإغلاق الكامل قد لا تكون قد ظهرت بعد.
   static void _handleIncomingData(Map<String, dynamic> data) {
-    // `action_type`/`action_id` هما الحقلان الحاليان؛ `route`/`route_id`
-    // يبقيان كاحتياط لإشعارات أُرسلت قبل هذه الترقية.
-    final String? actionType = data['action_type'] as String?;
-    final String? legacyRoute = data['route'] as String?;
-
-    final String? route = actionType != null
-        ? _actionTypeToRoute[actionType]
-        : legacyRoute;
+    final PendingNotificationRoute? route =
+        PendingNotificationRoute.fromData(data);
     if (route == null) return;
-
-    pendingRoute.value = PendingNotificationRoute(
-      route: route,
-      routeId: (data['action_id'] ?? data['route_id']) as String?,
-    );
+    pendingRoute.value = route;
   }
 
   static Future<void> _showForegroundNotification(RemoteMessage message) async {

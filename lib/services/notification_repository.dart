@@ -11,6 +11,9 @@ import '../models/notification_model.dart';
 /// حالة القراءة والحذف تُحفظ لكل مستخدم على حدة في
 /// `users/{uid}/notification_states/{notificationId}` — تعديل المستند المشترك
 /// نفسه (is_read أو حذفه) كان سيؤثر على كل المستخدمين.
+///
+/// الخلاصة تدمج أيضاً الإشعارات الشخصية في `users/{uid}/notifications`
+/// (مثل الترحيب الذي تنشئه Cloud Function `sendWelcomeNotification`).
 class NotificationRepository {
   NotificationRepository({
     required this.userId,
@@ -27,10 +30,15 @@ class NotificationRepository {
 
   final FirebaseFirestore _firestore;
 
-  CollectionReference<Map<String, dynamic>> get _states => _firestore
-      .collection('users')
-      .doc(userId)
-      .collection('notification_states');
+  DocumentReference<Map<String, dynamic>> get _userDoc =>
+      _firestore.collection('users').doc(userId);
+
+  CollectionReference<Map<String, dynamic>> get _states =>
+      _userDoc.collection('notification_states');
+
+  Query<Map<String, dynamic>> _personalQuery() => _userDoc
+      .collection('notifications')
+      .orderBy('sent_at', descending: true);
 
   // الفلترة على sent_at تتم في الاستعلام نفسه (لا في الذاكرة)، ونفس الفهرس
   // المركّب (audience + sent_at) يغطيها لأن المقارنة والترتيب على نفس الحقل.
@@ -53,21 +61,31 @@ class NotificationRepository {
   Stream<List<NotificationModel>> watchFeed() {
     late final StreamController<List<NotificationModel>> controller;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? feedSub;
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? personalSub;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? statesSub;
     List<QueryDocumentSnapshot<Map<String, dynamic>>>? docs;
+    List<QueryDocumentSnapshot<Map<String, dynamic>>>? personalDocs;
     Map<String, Map<String, dynamic>>? states;
 
     void emit() {
-      if (docs == null || states == null) return;
-      controller.add([
-        for (final doc in docs!)
+      if (docs == null || personalDocs == null || states == null) return;
+      final List<NotificationModel> notifications = [
+        for (final doc in [...docs!, ...personalDocs!])
           if (_isDelivered(doc.data()) &&
               states![doc.id]?['is_deleted'] != true)
             NotificationModel.fromFirestore(
               doc,
               isRead: states![doc.id]?['is_read'] == true,
             ),
-      ]);
+      ];
+      // دمج قائمتين مرتبتين — الأحدث أولاً، وما بلا تاريخ في الآخر.
+      notifications.sort((a, b) {
+        if (a.sentAt == null || b.sentAt == null) {
+          return a.sentAt == null ? (b.sentAt == null ? 0 : 1) : -1;
+        }
+        return b.sentAt!.compareTo(a.sentAt!);
+      });
+      controller.add(notifications);
     }
 
     controller = StreamController<List<NotificationModel>>(
@@ -76,6 +94,18 @@ class NotificationRepository {
           docs = snapshot.docs;
           emit();
         }, onError: controller.addError);
+        personalSub = _personalQuery().snapshots().listen(
+          (snapshot) {
+            personalDocs = snapshot.docs;
+            emit();
+          },
+          // الإشعارات الشخصية إضافة — فشلها لا يُخفي الخلاصة الجماعية.
+          onError: (Object error) {
+            debugPrint('❌ [NotificationRepository] Personal stream error: $error');
+            personalDocs ??= const [];
+            emit();
+          },
+        );
         statesSub = _states.snapshots().listen(
           (snapshot) {
             states = {for (final doc in snapshot.docs) doc.id: doc.data()};
@@ -91,6 +121,7 @@ class NotificationRepository {
       },
       onCancel: () async {
         await feedSub?.cancel();
+        await personalSub?.cancel();
         await statesSub?.cancel();
       },
     );

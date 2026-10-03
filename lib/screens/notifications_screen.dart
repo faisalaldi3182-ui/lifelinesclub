@@ -57,15 +57,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     NotificationCategory.academy: (Icons.school_rounded, Colors.purpleAccent),
   };
 
-  /// نفس مسارات التنقّل الداخلية التي يفهمها `_navigateForRoute` في
-  /// الشاشة الرئيسية — إعادة استخدام مباشرة لمعمارية
-  /// `PendingNotificationRoute` الحالية بدل بناء مسار تنقّل موازٍ هنا.
-  static const Map<String, String> _actionTypeToRoute = {
-    NotificationActionType.product: '/product',
-    NotificationActionType.offer: '/offers',
-    NotificationActionType.academy: '/academy',
-  };
-
   void _openNotification(NotificationModel notification) {
     if (!notification.isRead) {
       _repository.markAsRead(notification.id).catchError(
@@ -73,14 +64,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       );
     }
 
-    final String? route = _actionTypeToRoute[notification.actionType];
-    if (route == null) return; // action_type: 'none' — تعليمي فقط، بلا وجهة.
+    final String? route = notification.route;
+    if (route == null) return; // إشعار للقراءة فقط، بلا وجهة.
 
-    // نفس القناة التي يستهلكها الضغط على إشعار نظام حقيقي — الشاشة
-    // الرئيسية تتولى التنقّل الفعلي بمجرد ظهورها.
+    // نفس القناة التي يستهلكها الضغط على إشعار نظام (FCM) — الشاشة الرئيسية
+    // هي مدير التوجيه وتتولى التنقّل الفعلي بمجرد العودة إليها.
     PushNotificationService.pendingRoute.value = PendingNotificationRoute(
       route: route,
-      routeId: notification.actionId,
+      arguments: notification.arguments,
     );
     Navigator.of(context).pop();
   }

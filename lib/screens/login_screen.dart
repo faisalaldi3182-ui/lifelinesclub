@@ -276,7 +276,8 @@ class _LoginScreenState extends State<LoginScreen> {
   /// إلا باختيار: تسجيل الخروج، أو حذف الحساب نهائياً (شرط أبل — كل صاحب
   /// حساب يجب أن يستطيع حذفه، حتى لو لم يعد يصل لشاشة الحساب).
   Future<void> _handleBlockedAccount() async {
-    while (mounted) {
+    while (true) {
+      if (!mounted) return;
       final _BlockedAccountChoice? choice =
           await showDialog<_BlockedAccountChoice>(
             context: context,

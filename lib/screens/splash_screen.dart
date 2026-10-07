@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:shared_preferences/shared_preferences.dart'; // إضافة
 import 'package:firebase_auth/firebase_auth.dart'; // إضافة
+import '../core/guest_session.dart';
 import 'auth_wrapper.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -63,7 +64,10 @@ class _SplashScreenState extends State<SplashScreen>
       }
     }
 
-    // 2. الانتظار ثم الانتقال للموجه
+    // 2. زائر سابق ("تصفح كزائر" محفوظ): AuthWrapper يفتح له الرئيسية مباشرة
+    await GuestSession.restore();
+
+    // 3. الانتظار ثم الانتقال للموجه
     _navigationTimer = Timer(const Duration(milliseconds: 3500), () {
       if (mounted) {
         Navigator.pushReplacement(

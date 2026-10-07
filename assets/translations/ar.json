@@ -154,7 +154,8 @@
     "businessOnlyMessage": "عفواً، التطبيق مخصص حالياً لأصحاب المغاسل فقط. سيتم إطلاق خدمات العملاء قريباً.",
     "businessOnlyDeleteButton": "حذف حسابي وبياناتي",
     "businessOnlySignOutButton": "تسجيل الخروج",
-    "accountDeletedMessage": "تم حذف حسابك وبياناتك نهائياً."
+    "accountDeletedMessage": "تم حذف حسابك وبياناتك نهائياً.",
+    "browseAsGuest": "تصفح كزائر"
   },
   "adminGuard": {
     "accessDeniedTitle": "الوصول مرفوض",
@@ -440,5 +441,20 @@
     "deleteAccountCancel": "إلغاء",
     "deleteAccountConfirm": "احذف حسابي",
     "deleteAccountFailed": "تعذّر حذف الحساب، تأكد من اتصالك بالإنترنت وحاول مرة أخرى."
+  },
+  "guest": {
+    "name": "زائر",
+    "signInRequiredTitle": "سجّل دخولك للمتابعة",
+    "signInRequiredMessage": "هذه الخدمة متاحة لأصحاب الحسابات فقط. سجّل دخولك برقم جوالك للمتابعة.",
+    "cartLockedMessage": "لإضافة المنتجات للسلة وطلب عرض سعر، سجّل دخولك برقم جوالك.",
+    "wholesaleLockedMessage": "عروض الجملة وأسعارها متاحة لأصحاب الحسابات. سجّل دخولك لعرضها.",
+    "wholesaleLockedBadge": "عرض جملة — سجّل دخولك",
+    "pricesLockedMessage": "الأسعار متاحة لأصحاب الحسابات. سجّل دخولك لعرضها.",
+    "pricesLockedLabel": "سجّل دخولك لعرض السعر",
+    "notificationsLockedMessage": "الإشعارات مرتبطة بحسابك. سجّل دخولك لعرضها.",
+    "signInButton": "تسجيل الدخول",
+    "notNowButton": "ليس الآن",
+    "profileTitle": "أنت تتصفح كزائر",
+    "profileSubtitle": "سجّل دخولك برقم جوالك لطلب عروض الأسعار، ومتابعة طلباتك، والاستفادة من عروض الجملة."
   }
 }

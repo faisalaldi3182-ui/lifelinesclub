@@ -154,7 +154,8 @@
     "businessOnlyMessage": "Sorry, the app is currently available to car wash owners only. Customer services are launching soon.",
     "businessOnlyDeleteButton": "Delete my account and data",
     "businessOnlySignOutButton": "Log out",
-    "accountDeletedMessage": "Your account and data have been permanently deleted."
+    "accountDeletedMessage": "Your account and data have been permanently deleted.",
+    "browseAsGuest": "Browse as Guest"
   },
   "adminGuard": {
     "accessDeniedTitle": "Access Denied",
@@ -440,5 +441,20 @@
     "deleteAccountCancel": "Cancel",
     "deleteAccountConfirm": "Delete my account",
     "deleteAccountFailed": "Couldn't delete your account. Check your connection and try again."
+  },
+  "guest": {
+    "name": "Guest",
+    "signInRequiredTitle": "Sign in to continue",
+    "signInRequiredMessage": "This feature is available to account holders only. Sign in with your mobile number to continue.",
+    "cartLockedMessage": "Sign in with your mobile number to add products to your cart and request a quotation.",
+    "wholesaleLockedMessage": "Wholesale offers and their pricing are available to account holders. Sign in to view them.",
+    "wholesaleLockedBadge": "Wholesale offer — sign in",
+    "pricesLockedMessage": "Prices are available to account holders. Sign in to view them.",
+    "pricesLockedLabel": "Sign in to view price",
+    "notificationsLockedMessage": "Notifications are tied to your account. Sign in to view them.",
+    "signInButton": "Sign In",
+    "notNowButton": "Not now",
+    "profileTitle": "You're browsing as a guest",
+    "profileSubtitle": "Sign in with your mobile number to request quotations, track your orders, and unlock wholesale offers."
   }
 }

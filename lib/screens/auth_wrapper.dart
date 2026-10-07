@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../core/guest_session.dart';
 import 'home_screen.dart';
 import 'login_screen.dart';
 
@@ -13,7 +14,7 @@ class AuthWrapper extends StatelessWidget {
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
         // تعذّر تحديد حالة الدخول: شاشة الدخول هي الوجهة الآمنة — منها يعيد
-        // المستخدم المحاولة بدل شاشة خطأ بلا مخرج.
+        // المستخدم المحاولة (أو يتصفّح كزائر) بدل شاشة خطأ بلا مخرج.
         if (snapshot.hasError) {
           debugPrint('❌ [AuthWrapper] authStateChanges error: ${snapshot.error}');
           return const LoginScreen();
@@ -31,11 +32,16 @@ class AuthWrapper extends StatelessWidget {
 
         // إذا كان المستخدم مسجلاً للدخول بالفعل (صالح Token لديه)
         if (snapshot.hasData && snapshot.data != null) {
-          return const HomeScreen(); // حسب اسم شاشتك الرئيسية
+          return const HomeScreen();
         }
 
-        // إذا لم يكن مسجلاً، يتم توجيهه لشاشة تسجيل الدخول
-        return const LoginScreen(); // حسب اسم شاشتك
+        // غير مسجّل: الزائر الذي اختار "تصفح كزائر" يدخل الرئيسية، وغيره
+        // يرى شاشة الدخول (وفيها زر التصفح كزائر).
+        return ValueListenableBuilder<bool>(
+          valueListenable: GuestSession.active,
+          builder: (context, isGuest, _) =>
+              isGuest ? const HomeScreen() : const LoginScreen(),
+        );
       },
     );
   }

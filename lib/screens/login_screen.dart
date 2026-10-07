@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart'; // إضافة الحزمة
 import '../core/access_policy.dart';
+import '../core/guest_session.dart';
 import '../core/push_notification_service.dart';
 import '../services/account_service.dart';
 import '../widgets/delete_account_flow.dart';
@@ -168,6 +169,8 @@ class _LoginScreenState extends State<LoginScreen> {
       User? user = userCredential.user;
 
       if (user != null) {
+        await GuestSession.exit();
+
         // --- الكود الجديد لتسجيل وقت الدخول لجلسة 24 ساعة ---
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(
@@ -278,59 +281,53 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _handleBlockedAccount() async {
     while (true) {
       if (!mounted) return;
-      final _BlockedAccountChoice? choice =
-          await showDialog<_BlockedAccountChoice>(
-            context: context,
-            barrierDismissible: false,
-            builder: (dialogContext) => PopScope(
-              canPop: false,
-              child: AlertDialog(
-                backgroundColor: cardDark,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                icon: Icon(
-                  Icons.storefront_rounded,
-                  color: neonYellow,
-                  size: 40,
-                ),
-                content: Text(
-                  'login.businessOnlyMessage'.tr(),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white, height: 1.6),
-                ),
-                actionsAlignment: MainAxisAlignment.spaceBetween,
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(
-                      dialogContext,
-                      _BlockedAccountChoice.deleteAccount,
-                    ),
-                    child: Text(
-                      'login.businessOnlyDeleteButton'.tr(),
-                      style: const TextStyle(
-                        color: Colors.redAccent,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(
-                      dialogContext,
-                      _BlockedAccountChoice.signOut,
-                    ),
-                    child: Text(
-                      'login.businessOnlySignOutButton'.tr(),
-                      style: TextStyle(
-                        color: neonYellow,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+      final _BlockedAccountChoice?
+      choice = await showDialog<_BlockedAccountChoice>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            backgroundColor: cardDark,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
             ),
-          );
+            icon: Icon(Icons.storefront_rounded, color: neonYellow, size: 40),
+            content: Text(
+              'login.businessOnlyMessage'.tr(),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, height: 1.6),
+            ),
+            actionsAlignment: MainAxisAlignment.spaceBetween,
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(
+                  dialogContext,
+                  _BlockedAccountChoice.deleteAccount,
+                ),
+                child: Text(
+                  'login.businessOnlyDeleteButton'.tr(),
+                  style: const TextStyle(
+                    color: Colors.redAccent,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () =>
+                    Navigator.pop(dialogContext, _BlockedAccountChoice.signOut),
+                child: Text(
+                  'login.businessOnlySignOutButton'.tr(),
+                  style: TextStyle(
+                    color: neonYellow,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
       if (!mounted) return;
 
       if (choice == _BlockedAccountChoice.deleteAccount) {
@@ -355,6 +352,40 @@ class _LoginScreenState extends State<LoginScreen> {
       await widget.signOutBlockedAccount();
       return;
     }
+  }
+
+  /// "تصفح كزائر" (شرط أبل 5.1.1(v)): الكتالوج والعروض والأكاديمية بلا
+  /// حساب. الإجراءات المرتبطة بحساب تطلب الدخول لاحقاً (انظر guest_gate).
+  Future<void> _browseAsGuest() async {
+    // محفوظ على الجهاز: المرات القادمة تفتح الرئيسية مباشرة (انظر SplashScreen)
+    await GuestSession.enter();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (context) => const HomeScreen()),
+      (route) => false,
+    );
+  }
+
+  Widget _buildGuestButton() {
+    return TextButton.icon(
+      onPressed: _browseAsGuest,
+      icon: Icon(Icons.storefront_outlined, color: neonYellow, size: 20),
+      label: Text(
+        'login.browseAsGuest'.tr(),
+        style: TextStyle(
+          color: neonYellow,
+          fontWeight: FontWeight.bold,
+          fontSize: 14,
+        ),
+      ),
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: neonYellow.withValues(alpha: 0.35)),
+        ),
+      ),
+    );
   }
 
   void _showError(String message) {
@@ -646,6 +677,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       ],
                     ),
                   ),
+                  if (!_otpSent) ...[
+                    const SizedBox(height: 20),
+                    _buildGuestButton(),
+                  ],
                 ],
               ),
             ),

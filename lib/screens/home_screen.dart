@@ -7,12 +7,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/access_policy.dart';
+import '../core/guest_session.dart';
 import '../core/home_layout.dart';
 import '../core/loyalty_utils.dart';
 import '../core/push_notification_service.dart';
 import '../models/product_model.dart';
 import '../services/notification_repository.dart';
 import '../widgets/dynamic_banner_slider.dart';
+import '../widgets/guest_gate.dart';
 import '../widgets/home_sections.dart';
 import 'admin/admin_dashboard_screen.dart';
 import 'admin/admin_guard.dart';
@@ -39,6 +41,10 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   User? get user => FirebaseAuth.instance.currentUser;
+
+  /// زائر بلا حساب (انظر GuestSession) — يتصفّح، والإجراءات المرتبطة بحساب
+  /// تطلب الدخول عبر ensureSignedIn.
+  bool get _isGuest => user == null;
 
   String userName = 'home.loadingUser'.tr();
   String userRole = 'customer';
@@ -113,7 +119,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _fetchUserData() {
     if (user == null) {
-      if (mounted) setState(() => isLoading = false);
+      if (mounted) {
+        setState(() {
+          userName = 'guest.name'.tr();
+          userRole = GuestSession.role;
+          isLoading = false;
+        });
+      }
       return;
     }
     _userDocSub?.cancel();
@@ -185,16 +197,17 @@ class _HomeScreenState extends State<HomeScreen> {
   // الخاصة به، فيبقى العدد متطابقاً مع ما يراه داخل الشاشة.
   void _listenForUnreadNotifications() {
     _notificationsSub?.cancel();
-    _notificationsSub = NotificationRepository(
-      userId: user!.uid,
-      userRole: userRole,
-      joinedAt: user!.metadata.creationTime,
-    ).watchUnreadCount().listen(
-      (unread) {
-        if (mounted) setState(() => _unreadNotificationsCount = unread);
-      },
-      onError: (Object e) => debugPrint('❌ Unread notifications error: $e'),
-    );
+    _notificationsSub =
+        NotificationRepository(
+          userId: user!.uid,
+          userRole: userRole,
+          joinedAt: user!.metadata.creationTime,
+        ).watchUnreadCount().listen(
+          (unread) {
+            if (mounted) setState(() => _unreadNotificationsCount = unread);
+          },
+          onError: (Object e) => debugPrint('❌ Unread notifications error: $e'),
+        );
   }
 
   void _handlePendingRoute() {
@@ -228,12 +241,17 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  bool get _canRedeemCoupons =>
-      userRole == 'car_wash' || userRole == 'admin';
+  bool get _canRedeemCoupons => userRole == 'car_wash' || userRole == 'admin';
 
   void _goToTab(int index) => setState(() => _currentIndex = index);
 
   Future<void> _showNotifications() async {
+    if (!ensureSignedIn(
+      context,
+      messageKey: 'guest.notificationsLockedMessage',
+    )) {
+      return;
+    }
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -269,7 +287,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _showSupportError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   // الماسح يفتح مسار استرداد الكوبون كاملاً في المحفظة: الكاميرا ثم تأكيد
@@ -368,6 +388,8 @@ class _HomeScreenState extends State<HomeScreen> {
         completedOrders: completedOrders,
         walletBalance: walletBalance,
         loyaltyPoints: loyaltyPoints,
+        isGuest: _isGuest,
+        onSignIn: () => openLoginFromGuest(context),
         onLogout: _logout,
         onAccountDeleted: () => Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (context) => const LoginScreen()),
@@ -582,9 +604,7 @@ class _HomeScreenState extends State<HomeScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  missing
-                      ? Icons.person_off_rounded
-                      : Icons.cloud_off_rounded,
+                  missing ? Icons.person_off_rounded : Icons.cloud_off_rounded,
                   color: textGrey,
                   size: 64,
                 ),
@@ -620,7 +640,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    onPressed: missing ? _goToCompleteProfile : _retryLoadProfile,
+                    onPressed: missing
+                        ? _goToCompleteProfile
+                        : _retryLoadProfile,
                     child: Text(
                       missing
                           ? 'home.completeProfileButton'.tr()
@@ -768,6 +790,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: HomeGreetingHeader(
                 userName: userName,
                 completedOrders: completedOrders,
+                showLoyaltyBadge: !_isGuest,
                 accentColor: neonColor,
                 mutedColor: textGrey,
                 // استرداد كوبونات العملاء للمغاسل والأدمن فقط (مطابق لـ firestore.rules)

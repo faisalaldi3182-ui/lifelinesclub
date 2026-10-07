@@ -3,10 +3,12 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/guest_session.dart';
 import '../core/home_layout.dart';
 import '../models/offer_rule_model.dart';
 import '../models/product_model.dart';
 import '../widgets/dynamic_banner_slider.dart';
+import '../widgets/guest_gate.dart';
 import '../widgets/load_error_view.dart';
 import '../core/contact_info.dart';
 
@@ -91,6 +93,41 @@ class _ProductsScreenState extends State<ProductsScreen> {
           duration: const Duration(milliseconds: 800),
         ),
       );
+  }
+
+  /// للزائر بدل عرض الجملة (اشترِ X واحصل على Y): شارة مقفلة تطلب الدخول.
+  Widget _buildLockedWholesaleBadge() {
+    return GestureDetector(
+      onTap: () =>
+          ensureSignedIn(context, messageKey: 'guest.wholesaleLockedMessage'),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: neonYellow.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: neonYellow.withValues(alpha: 0.4)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.lock_outline_rounded, size: 13, color: neonYellow),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                'guest.wholesaleLockedBadge'.tr(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: neonYellow,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 10.5,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _openCartScreen(
@@ -246,6 +283,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                       width: double.infinity,
                                       child: ElevatedButton.icon(
                                         onPressed: () {
+                                          if (!ensureSignedIn(
+                                            context,
+                                            messageKey:
+                                                'guest.cartLockedMessage',
+                                          )) {
+                                            return;
+                                          }
                                           _updateCart(product.id, 1);
                                           setModalState(() {});
                                           _showAddedToCartSnackBar(name);
@@ -388,7 +432,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   ),
                   onPressed: loadFailed
                       ? null
-                      : () => _openCartScreen(allProducts, offerRules),
+                      : () {
+                          if (!ensureSignedIn(
+                            context,
+                            messageKey: 'guest.cartLockedMessage',
+                          )) {
+                            return;
+                          }
+                          _openCartScreen(allProducts, offerRules);
+                        },
                 ),
                 if (totalItems > 0)
                   Positioned(
@@ -756,45 +808,50 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                             CrossAxisAlignment.start,
                                         children: [
                                           if (offerRule != null) ...[
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 10,
-                                                    vertical: 5,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: neonYellow,
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  const Icon(
-                                                    Icons.card_giftcard_rounded,
-                                                    size: 13,
-                                                    color: Colors.black,
-                                                  ),
-                                                  const SizedBox(width: 4),
-                                                  Flexible(
-                                                    child: Text(
-                                                      offerRule.title(
-                                                        languageCode,
-                                                      ),
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: const TextStyle(
-                                                        color: Colors.black,
-                                                        fontWeight:
-                                                            FontWeight.bold,
-                                                        fontSize: 10.5,
+                                            if (GuestSession.isGuest)
+                                              _buildLockedWholesaleBadge()
+                                            else
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 5,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: neonYellow,
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    const Icon(
+                                                      Icons
+                                                          .card_giftcard_rounded,
+                                                      size: 13,
+                                                      color: Colors.black,
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    Flexible(
+                                                      child: Text(
+                                                        offerRule.title(
+                                                          languageCode,
+                                                        ),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: const TextStyle(
+                                                          color: Colors.black,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                          fontSize: 10.5,
+                                                        ),
                                                       ),
                                                     ),
-                                                  ),
-                                                ],
+                                                  ],
+                                                ),
                                               ),
-                                            ),
                                             const SizedBox(height: 10),
                                           ],
                                           Row(
@@ -860,6 +917,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                               ),
                                               GestureDetector(
                                                 onTap: () {
+                                                  if (!ensureSignedIn(
+                                                    context,
+                                                    messageKey:
+                                                        'guest.cartLockedMessage',
+                                                  )) {
+                                                    return;
+                                                  }
                                                   _updateCart(
                                                     product.id,
                                                     currentQty + 1,

@@ -19,11 +19,15 @@ class HomeGreetingHeader extends StatelessWidget {
     required this.completedOrders,
     required this.accentColor,
     required this.mutedColor,
+    this.showLoyaltyBadge = true,
     this.onScanTap,
   });
 
   final String userName;
   final int completedOrders;
+
+  /// الزائر بلا حساب لا لقب عضوية له.
+  final bool showLoyaltyBadge;
   final Color accentColor;
   final Color mutedColor;
   final VoidCallback? onScanTap;
@@ -57,19 +61,21 @@ class HomeGreetingHeader extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  // عرض أقصى للبادج حتى لا يزاحم الاسم على الشاشات الضيقة
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 130),
-                    child: LoyaltyTitleBadge(
-                      completedOrders: completedOrders,
-                      color: accentColor,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
+                  if (showLoyaltyBadge) ...[
+                    const SizedBox(width: 10),
+                    // عرض أقصى للبادج حتى لا يزاحم الاسم على الشاشات الضيقة
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 130),
+                      child: LoyaltyTitleBadge(
+                        completedOrders: completedOrders,
+                        color: accentColor,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

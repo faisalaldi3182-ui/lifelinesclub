@@ -4,7 +4,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../core/guest_session.dart';
 import '../models/offer_model.dart';
+import '../widgets/guest_gate.dart';
 import '../widgets/load_error_view.dart';
 
 class OffersScreen extends StatefulWidget {
@@ -162,7 +164,9 @@ class _OffersScreenState extends State<OffersScreen> {
                               _selectedCategory == 'flash')) ...[
                         Column(
                           children: flashSales
-                              .map((offer) => _buildFlashSaleCard(offer, isArabic))
+                              .map(
+                                (offer) => _buildFlashSaleCard(offer, isArabic),
+                              )
                               .toList(),
                         ),
                         const SizedBox(height: 24),
@@ -183,7 +187,12 @@ class _OffersScreenState extends State<OffersScreen> {
                         const SizedBox(height: 16),
                         Column(
                           children: bundles
-                              .map((offer) => _buildDiscountedProductCard(offer, isArabic))
+                              .map(
+                                (offer) => _buildDiscountedProductCard(
+                                  offer,
+                                  isArabic,
+                                ),
+                              )
                               .toList(),
                         ),
                         const SizedBox(height: 24),
@@ -204,7 +213,9 @@ class _OffersScreenState extends State<OffersScreen> {
                         const SizedBox(height: 16),
                         Column(
                           children: promoCodes
-                              .map((offer) => _buildPromoCodeCard(offer, isArabic))
+                              .map(
+                                (offer) => _buildPromoCodeCard(offer, isArabic),
+                              )
                               .toList(),
                         ),
                         const SizedBox(height: 20), // مساحة سفلية بسيطة ومناسبة
@@ -265,6 +276,31 @@ class _OffersScreenState extends State<OffersScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildLockedPrice() {
+    return GestureDetector(
+      onTap: () =>
+          ensureSignedIn(context, messageKey: 'guest.pricesLockedMessage'),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.lock_outline_rounded, color: neonColor, size: 15),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              'guest.pricesLockedLabel'.tr(),
+              maxLines: 2,
+              style: TextStyle(
+                color: neonColor,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -336,32 +372,36 @@ class _OffersScreenState extends State<OffersScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (oldPrice.isNotEmpty)
+                      // أسعار الجملة لأصحاب الحسابات فقط — الزائر يرى دعوة للدخول.
+                      if (GuestSession.isGuest)
+                        Flexible(child: _buildLockedPrice())
+                      else
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (oldPrice.isNotEmpty)
+                              Text(
+                                'offers.priceSar'.tr(
+                                  namedArgs: {'price': oldPrice},
+                                ),
+                                style: TextStyle(
+                                  color: textGrey,
+                                  fontSize: 11,
+                                  decoration: TextDecoration.lineThrough,
+                                ),
+                              ),
                             Text(
                               'offers.priceSar'.tr(
-                                namedArgs: {'price': oldPrice},
+                                namedArgs: {'price': newPrice},
                               ),
                               style: TextStyle(
-                                color: textGrey,
-                                fontSize: 11,
-                                decoration: TextDecoration.lineThrough,
+                                color: neonColor,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w900,
                               ),
                             ),
-                          Text(
-                            'offers.priceSar'.tr(
-                              namedArgs: {'price': newPrice},
-                            ),
-                            style: TextStyle(
-                              color: neonColor,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
@@ -556,7 +596,11 @@ class _OffersScreenState extends State<OffersScreen> {
         : 'offers.defaultFlashTitle'.tr();
     final desc = offer.desc(languageCode);
 
-    return FlashSaleTimerWidget(title: title, desc: desc, endDate: offer.endDate);
+    return FlashSaleTimerWidget(
+      title: title,
+      desc: desc,
+      endDate: offer.endDate,
+    );
   }
 
   Widget _buildEmptyState() {

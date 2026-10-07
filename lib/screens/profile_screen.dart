@@ -27,6 +27,11 @@ class ProfileScreen extends StatefulWidget {
   /// يُستدعى بعد نجاح الحذف (الانتقال لشاشة الدخول).
   final VoidCallback? onAccountDeleted;
 
+  /// زائر بلا حساب: بطاقة "سجّل دخولك" مكان بيانات الحساب، ولا رصيد ولا
+  /// طلبات ولا تسجيل خروج/حذف — تبقى الإعدادات والدعم والسياسات.
+  final bool isGuest;
+  final VoidCallback? onSignIn;
+
   const ProfileScreen({
     super.key,
     required this.userName,
@@ -38,6 +43,8 @@ class ProfileScreen extends StatefulWidget {
     required this.onLogout,
     this.deleteAccount = AccountService.deleteCurrentAccount,
     this.onAccountDeleted,
+    this.isGuest = false,
+    this.onSignIn,
   });
 
   @override
@@ -198,114 +205,145 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             const SizedBox(height: 20),
 
-            // ==========================================
-            // كارت البروفايل (Dark Neon)
-            // ==========================================
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: cardDark,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.2),
-                    blurRadius: 15,
-                    offset: const Offset(0, 8),
+            if (widget.isGuest)
+              _buildGuestCard()
+            else ...[
+              // ==========================================
+              // كارت البروفايل (Dark Neon)
+              // ==========================================
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: cardDark,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.05),
                   ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: neonYellow, width: 2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.2),
+                      blurRadius: 15,
+                      offset: const Offset(0, 8),
                     ),
-                    child: CircleAvatar(
-                      radius: 32,
-                      backgroundColor: Colors.white,
-                      child: Text(
-                        widget.userName.isNotEmpty
-                            ? widget.userName[0].toUpperCase()
-                            : 'L',
-                        style: const TextStyle(
-                          color: Colors.black,
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: neonYellow, width: 2),
+                      ),
+                      child: CircleAvatar(
+                        radius: 32,
+                        backgroundColor: Colors.white,
+                        child: Text(
+                          widget.userName.isNotEmpty
+                              ? widget.userName[0].toUpperCase()
+                              : 'L',
+                          style: const TextStyle(
+                            color: Colors.black,
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 16),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.userName,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 6),
+                          // اللقب الديناميكي بدل شارة نوع الحساب الثابتة
+                          LoyaltyTitleBadge(
+                            completedOrders: widget.completedOrders,
+                            color: neonYellow,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // ==========================================
+              // الرصيد المالي ونقاط الولاء
+              // ==========================================
+              Row(
+                children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.userName,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 6),
-                        // اللقب الديناميكي بدل شارة نوع الحساب الثابتة
-                        LoyaltyTitleBadge(
-                          completedOrders: widget.completedOrders,
-                          color: neonYellow,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                        ),
-                      ],
+                    child: _buildBalanceTile(
+                      icon: Icons.account_balance_wallet_rounded,
+                      label: 'profile.walletBalanceLabel'.tr(),
+                      value: 'profile.walletBalanceValue'.tr(
+                        namedArgs: {
+                          'amount': widget.walletBalance.toStringAsFixed(2),
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _buildBalanceTile(
+                      icon: Icons.stars_rounded,
+                      label: 'profile.loyaltyPointsLabel'.tr(),
+                      value: 'profile.loyaltyPointsValue'.tr(
+                        namedArgs: {'points': '${widget.loyaltyPoints}'},
+                      ),
                     ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 14),
+              const SizedBox(height: 32),
 
-            // ==========================================
-            // الرصيد المالي ونقاط الولاء
-            // ==========================================
-            Row(
-              children: [
-                Expanded(
-                  child: _buildBalanceTile(
-                    icon: Icons.account_balance_wallet_rounded,
-                    label: 'profile.walletBalanceLabel'.tr(),
-                    value: 'profile.walletBalanceValue'.tr(
-                      namedArgs: {
-                        'amount': widget.walletBalance.toStringAsFixed(2),
-                      },
+              // ==========================================
+              // إدارة المغسلة (تظهر فقط للشركاء)
+              // ==========================================
+              if (widget.userRole == 'car_wash') ...[
+                Text(
+                  'profile.manageCarWash'.tr(),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _buildProfileOption(
+                  Icons.storefront_rounded,
+                  'profile.businessDataTitle'.tr(),
+                  'profile.businessDataSubtitle'.tr(),
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const EditBusinessProfileScreen(),
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildBalanceTile(
-                    icon: Icons.stars_rounded,
-                    label: 'profile.loyaltyPointsLabel'.tr(),
-                    value: 'profile.loyaltyPointsValue'.tr(
-                      namedArgs: {'points': '${widget.loyaltyPoints}'},
-                    ),
-                  ),
-                ),
+                const SizedBox(height: 28),
               ],
-            ),
-            const SizedBox(height: 32),
 
-            // ==========================================
-            // إدارة المغسلة (تظهر فقط للشركاء)
-            // ==========================================
-            if (widget.userRole == 'car_wash') ...[
+              // ==========================================
+              // المشتريات والطلبات
+              // ==========================================
               Text(
-                'profile.manageCarWash'.tr(),
+                'profile.purchasesOrders'.tr(),
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -314,58 +352,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 14),
               _buildProfileOption(
-                Icons.storefront_rounded,
-                'profile.businessDataTitle'.tr(),
-                'profile.businessDataSubtitle'.tr(),
+                Icons.receipt_long_rounded,
+                'profile.orderHistoryTitle'.tr(),
+                'profile.orderHistorySubtitle'.tr(),
                 () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => const EditBusinessProfileScreen(),
+                    builder: (_) => QuotationHistoryScreen(
+                      userName: widget.userName,
+                      userPhone: widget.userPhone.isEmpty
+                          ? 'profile.customerNumberPlaceholder'.tr()
+                          : widget.userPhone,
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 28),
+              // المدخل الوحيد للمحفظة بعد إخفاء كارت الرصيد من الرئيسية
+              _buildProfileOption(
+                Icons.account_balance_wallet,
+                'profile.walletTitle'.tr(),
+                'profile.walletSubtitle'.tr(),
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const WalletScreen()),
+                ),
+              ),
             ],
-
-            // ==========================================
-            // المشتريات والطلبات
-            // ==========================================
-            Text(
-              'profile.purchasesOrders'.tr(),
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(height: 14),
-            _buildProfileOption(
-              Icons.receipt_long_rounded,
-              'profile.orderHistoryTitle'.tr(),
-              'profile.orderHistorySubtitle'.tr(),
-              () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => QuotationHistoryScreen(
-                    userName: widget.userName,
-                    userPhone: widget.userPhone.isEmpty
-                        ? 'profile.customerNumberPlaceholder'.tr()
-                        : widget.userPhone,
-                  ),
-                ),
-              ),
-            ),
-            // المدخل الوحيد للمحفظة بعد إخفاء كارت الرصيد من الرئيسية
-            _buildProfileOption(
-              Icons.account_balance_wallet,
-              'profile.walletTitle'.tr(),
-              'profile.walletSubtitle'.tr(),
-              () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const WalletScreen()),
-              ),
-            ),
-
             const SizedBox(height: 28),
 
             // ==========================================
@@ -446,31 +458,88 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
 
-            const SizedBox(height: 16),
+            if (!widget.isGuest) ...[
+              const SizedBox(height: 16),
 
-            // ==========================================
-            // تسجيل الخروج
-            // ==========================================
-            _buildProfileOption(
-              Icons.logout_rounded,
-              'profile.logout'.tr(),
-              '',
-              widget.onLogout,
-              isLogout: true,
-            ),
+              // ==========================================
+              // تسجيل الخروج
+              // ==========================================
+              _buildProfileOption(
+                Icons.logout_rounded,
+                'profile.logout'.tr(),
+                '',
+                widget.onLogout,
+                isLogout: true,
+              ),
 
-            // ==========================================
-            // حذف الحساب نهائياً
-            // ==========================================
-            _buildProfileOption(
-              Icons.delete_forever_rounded,
-              'profile.deleteAccount'.tr(),
-              'profile.deleteAccountSubtitle'.tr(),
-              _confirmDeleteAccount,
-              isLogout: true,
-            ),
+              // ==========================================
+              // حذف الحساب نهائياً
+              // ==========================================
+              _buildProfileOption(
+                Icons.delete_forever_rounded,
+                'profile.deleteAccount'.tr(),
+                'profile.deleteAccountSubtitle'.tr(),
+                _confirmDeleteAccount,
+                isLogout: true,
+              ),
+            ],
           ],
         ),
+      ),
+    );
+  }
+
+  // ==========================================
+  // بطاقة الزائر: دعوة لتسجيل الدخول بدل بيانات الحساب
+  // ==========================================
+  Widget _buildGuestCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: cardDark,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: neonYellow.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.person_outline_rounded, color: neonYellow, size: 44),
+          const SizedBox(height: 12),
+          Text(
+            'guest.profileTitle'.tr(),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'guest.profileSubtitle'.tr(),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: textDim, fontSize: 13, height: 1.6),
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: ElevatedButton(
+              onPressed: widget.onSignIn,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: neonYellow,
+                foregroundColor: Colors.black,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: Text(
+                'guest.signInButton'.tr(),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 import '../core/home_layout.dart';
 import '../models/course_video.dart';
+import '../widgets/course_video_player.dart';
 
 class EducationScreen extends StatefulWidget {
   /// `true` عند عرضها كتبويب داخل الشاشة الرئيسية: بدون AppBar خاص، ويبدأ
@@ -228,15 +228,9 @@ class _EducationScreenState extends State<EducationScreen> {
                                 itemCount: filteredCourses.length,
                                 itemBuilder: (context, index) {
                                   final course = filteredCourses[index];
-                                  final videoId =
-                                      YoutubePlayerController.convertUrlToId(
-                                        course.videoUrl,
-                                      ) ??
-                                      '';
-                                  final thumbnailUrl =
-                                      YoutubePlayerController.getThumbnail(
-                                        videoId: videoId,
-                                      );
+                                  final thumbnailUrl = courseThumbnailUrl(
+                                    course,
+                                  );
 
                                   return GestureDetector(
                                     onTap: () =>
@@ -270,7 +264,7 @@ class _EducationScreenState extends State<EducationScreen> {
                                                           20,
                                                         ),
                                                       ),
-                                                  image: videoId.isNotEmpty
+                                                  image: thumbnailUrl != null
                                                       ? DecorationImage(
                                                           image: NetworkImage(
                                                             thumbnailUrl,
@@ -289,7 +283,7 @@ class _EducationScreenState extends State<EducationScreen> {
                                                         )
                                                       : null,
                                                 ),
-                                                child: videoId.isEmpty
+                                                child: thumbnailUrl == null
                                                     ? Icon(
                                                         Icons.video_library,
                                                         color: textDim,
@@ -424,28 +418,6 @@ class CourseDetailsSheet extends StatefulWidget {
 }
 
 class _CourseDetailsSheetState extends State<CourseDetailsSheet> {
-  late YoutubePlayerController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    final videoId =
-        YoutubePlayerController.convertUrlToId(widget.course.videoUrl) ??
-        'Pj7nZ1-6BQA';
-
-    _controller = YoutubePlayerController.fromVideoId(
-      videoId: videoId,
-      autoPlay: false,
-      params: const YoutubePlayerParams(mute: false, enableCaption: true),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.close();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -473,7 +445,7 @@ class _CourseDetailsSheetState extends State<CourseDetailsSheet> {
               const SizedBox(height: 24),
               ClipRRect(
                 borderRadius: BorderRadius.circular(16),
-                child: YoutubePlayer(controller: _controller),
+                child: CourseVideoPlayer(url: widget.course.videoUrl),
               ),
               const SizedBox(height: 24),
               Container(

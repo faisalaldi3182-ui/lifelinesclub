@@ -16,8 +16,8 @@ class AppTheme {
       primaryColor: primaryColor,
       scaffoldBackgroundColor: backgroundColor,
 
-      // لو مش ضايف خطوط خارجية لسه، ممكن نشيل fontFamily مؤقتاً عشان مايعملش خطأ
-      // fontFamily: 'Cairo',
+      // خط التطبيق كله (عربي + إنجليزي) — assets/fonts
+      fontFamily: 'IBMPlexSansArabic',
       textTheme: const TextTheme(
         displayLarge: TextStyle(
           fontSize: 24,

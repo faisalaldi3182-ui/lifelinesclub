@@ -1,0 +1,190 @@
+import 'dart:math';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+
+import '../models/wash_card.dart';
+
+/// كارت كما يراه موظف المغسلة بعد المسح (من `lookupWashCard`).
+class ScannedCard {
+  const ScannedCard({
+    required this.id,
+    required this.customerName,
+    required this.customerPhone,
+    required this.packageNameAr,
+    required this.packageNameEn,
+    required this.size,
+    required this.plate,
+    required this.washesTotal,
+    required this.washesRemaining,
+    required this.expiresAt,
+    required this.branchScope,
+    required this.branchId,
+    required this.branchName,
+    required this.status,
+    required this.shortCode,
+    this.isTest = false,
+  });
+
+  final String id;
+  final String customerName;
+  final String customerPhone;
+  final String packageNameAr;
+  final String packageNameEn;
+  final String size;
+  final String? plate;
+  final int washesTotal;
+  final int washesRemaining;
+  final DateTime? expiresAt;
+  final String branchScope;
+  final String? branchId;
+  final String? branchName;
+
+  /// active | used_up | expired | cancelled
+  final String status;
+  final String shortCode;
+
+  /// كارت من البوابة التجريبية (مش مدفوع فعلاً).
+  final bool isTest;
+
+  bool get canRedeem => status == 'active';
+
+  factory ScannedCard.fromMap(Map<String, dynamic> m) => ScannedCard(
+    id: '${m['id']}',
+    customerName: '${m['customerName'] ?? ''}',
+    customerPhone: '${m['customerPhone'] ?? ''}',
+    packageNameAr: '${m['packageNameAr'] ?? ''}',
+    packageNameEn: '${m['packageNameEn'] ?? ''}',
+    size: '${m['size'] ?? ''}',
+    plate: m['plate']?.toString(),
+    washesTotal: (m['washesTotal'] as num?)?.toInt() ?? 0,
+    washesRemaining: (m['washesRemaining'] as num?)?.toInt() ?? 0,
+    expiresAt: m['expiresAt'] is num
+        ? DateTime.fromMillisecondsSinceEpoch((m['expiresAt'] as num).toInt())
+        : null,
+    branchScope: '${m['branchScope'] ?? 'all'}',
+    branchId: m['branchId']?.toString(),
+    branchName: m['branchName']?.toString(),
+    status: '${m['status'] ?? 'active'}',
+    shortCode: '${m['shortCode'] ?? ''}',
+    isTest: m['isTest'] == true,
+  );
+}
+
+class BranchOption {
+  const BranchOption(this.id, this.name);
+  final String id;
+  final String name;
+}
+
+class CardLookup {
+  const CardLookup({required this.card, required this.branches});
+  final ScannedCard card;
+  final List<BranchOption> branches;
+}
+
+class RedeemResult {
+  const RedeemResult({required this.remaining, required this.washesTotal});
+  final int remaining;
+  final int washesTotal;
+}
+
+/// كروت العميل + البحث والخصم من ناحية المغسلة (عبر Cloud Functions).
+class WashCardService {
+  WashCardService({FirebaseFirestore? firestore, FirebaseFunctions? functions})
+    : _db = firestore ?? FirebaseFirestore.instance,
+      _functions = functions ?? FirebaseFunctions.instance;
+
+  final FirebaseFirestore _db;
+  final FirebaseFunctions _functions;
+
+  /// كروت العميل: الشغالة أولاً، ثم الأحدث.
+  Stream<List<WashCard>> watchMyCards(String uid) => _db
+      .collection('wash_cards')
+      .where('customer_id', isEqualTo: uid)
+      .snapshots()
+      .map((s) {
+        final now = DateTime.now();
+        final cards = s.docs.map(WashCard.fromFirestore).toList();
+        cards.sort((a, b) {
+          final aActive = a.statusAt(now) == WashCardStatus.active ? 0 : 1;
+          final bActive = b.statusAt(now) == WashCardStatus.active ? 0 : 1;
+          if (aActive != bActive) return aActive - bActive;
+          return (b.purchasedAt ?? DateTime(0)).compareTo(
+            a.purchasedAt ?? DateTime(0),
+          );
+        });
+        return cards;
+      });
+
+  Stream<List<WashRedemption>> watchRedemptions(String cardId) => _db
+      .collection('wash_cards')
+      .doc(cardId)
+      .collection('redemptions')
+      .orderBy('at', descending: true)
+      .snapshots()
+      .map((s) => s.docs.map(WashRedemption.fromFirestore).toList());
+
+  /// المغسلة مسحت QR أو كتبت الكود القصير.
+  Future<CardLookup> lookup(String code) async {
+    final result = await _functions
+        .httpsCallable('lookupWashCard')
+        .call<Object?>({'code': code});
+    final data = Map<String, dynamic>.from(result.data as Map);
+    return CardLookup(
+      card: ScannedCard.fromMap(Map<String, dynamic>.from(data['card'] as Map)),
+      branches: [
+        for (final b in (data['branches'] as List? ?? const []))
+          BranchOption('${(b as Map)['id']}', '${b['name'] ?? ''}'),
+      ],
+    );
+  }
+
+  /// [requestId] ثابت لنفس المحاولة — السيرفر ما يخصمش مرتين بيه.
+  Future<RedeemResult> redeem({
+    required String cardId,
+    required String branchId,
+    required String requestId,
+  }) async {
+    final result = await _functions
+        .httpsCallable('redeemWashCard')
+        .call<Object?>({
+          'cardId': cardId,
+          'branchId': branchId,
+          'requestId': requestId,
+        });
+    final data = Map<String, dynamic>.from(result.data as Map);
+    return RedeemResult(
+      remaining: (data['remaining'] as num).toInt(),
+      washesTotal: (data['washesTotal'] as num).toInt(),
+    );
+  }
+
+  /// "محاكاة غسلة" على كارت تجريبي — نفس تسجيل المغسلة بالظبط على السيرفر.
+  Future<RedeemResult> simulateWash(String cardId) async {
+    final result = await _functions.httpsCallable('simulateTestWash').call<Object?>({
+      'cardId': cardId,
+      'requestId': newRequestId(),
+    });
+    final data = Map<String, dynamic>.from(result.data as Map);
+    return RedeemResult(
+      remaining: (data['remaining'] as num).toInt(),
+      washesTotal: (data['washesTotal'] as num).toInt(),
+    );
+  }
+
+  /// كارت واحد لحظياً (العدّاد بيتحدّث أول ما غسلة تتسجّل).
+  Stream<WashCard?> watchCard(String cardId) => _db
+      .collection('wash_cards')
+      .doc(cardId)
+      .snapshots()
+      .map((d) => d.exists ? WashCard.fromFirestore(d) : null);
+
+  static String newRequestId() {
+    final random = Random.secure();
+    return List.generate(
+      20,
+      (_) => random.nextInt(36).toRadixString(36),
+    ).join();
+  }
+}

@@ -24,7 +24,8 @@ class OfferRuleModel {
   final String titleEn;
 
   factory OfferRuleModel.fromFirestore(QueryDocumentSnapshot<Object?> doc) {
-    final data = (doc.data() as Map<String, dynamic>?) ?? const <String, dynamic>{};
+    final data =
+        (doc.data() as Map<String, dynamic>?) ?? const <String, dynamic>{};
 
     int asInt(Object? value, {int fallback = 1}) {
       if (value is int) return value;

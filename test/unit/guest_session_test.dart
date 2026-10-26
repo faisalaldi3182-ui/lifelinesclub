@@ -27,7 +27,10 @@ void main() {
     GuestSession.active.value = true; // stale memory must not matter
     await GuestSession.restore();
     expect(GuestSession.active.value, isFalse);
-    expect((await SharedPreferences.getInstance()).getBool('guest_mode'), isNull);
+    expect(
+      (await SharedPreferences.getInstance()).getBool('guest_mode'),
+      isNull,
+    );
   });
 
   test('a fresh install starts on the login screen', () async {

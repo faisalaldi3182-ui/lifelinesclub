@@ -247,8 +247,9 @@ class PushNotificationService {
   /// `action_type`/`action_id` في الرسائل الأقدم) ويؤجّل التنقّل للشاشة
   /// الرئيسية — في حالة الإغلاق الكامل قد لا تكون قد ظهرت بعد.
   static void _handleIncomingData(Map<String, dynamic> data) {
-    final PendingNotificationRoute? route =
-        PendingNotificationRoute.fromData(data);
+    final PendingNotificationRoute? route = PendingNotificationRoute.fromData(
+      data,
+    );
     if (route == null) return;
     pendingRoute.value = route;
   }

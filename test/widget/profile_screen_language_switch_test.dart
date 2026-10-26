@@ -7,7 +7,9 @@ import 'test_localization_helper.dart';
 void main() {
   setUpAll(initializeLocalizationForTests);
 
-  testWidgets('switching language to Arabic re-renders the screen in Arabic', (tester) async {
+  testWidgets('switching language to Arabic re-renders the screen in Arabic', (
+    tester,
+  ) async {
     await pumpLocalized(
       tester,
       ProfileScreen(userName: 'Sara', userRole: 'customer', onLogout: () {}),
@@ -24,6 +26,10 @@ void main() {
     expect(find.text('Choose App Language'), findsOneWidget);
 
     await tester.tap(find.text('العربية'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('حسابي'), findsOneWidget);

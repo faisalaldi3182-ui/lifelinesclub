@@ -20,7 +20,8 @@ class _AccountAction extends StatelessWidget {
       body: Center(
         child: ElevatedButton(
           onPressed: () {
-            if (!ensureSignedIn(context, messageKey: 'guest.cartLockedMessage')) return;
+            if (!ensureSignedIn(context, messageKey: 'guest.cartLockedMessage'))
+              return;
             onAllowed();
           },
           child: const Text('Add to cart'),
@@ -43,7 +44,9 @@ void main() {
     GuestSession.exit();
   });
 
-  testWidgets('guests are stopped with a sign-in prompt; members pass through', (tester) async {
+  testWidgets('guests are stopped with a sign-in prompt; members pass through', (
+    tester,
+  ) async {
     var allowed = 0;
 
     // Signed-in member: the action runs, no prompt.

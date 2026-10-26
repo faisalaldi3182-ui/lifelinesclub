@@ -54,7 +54,10 @@ void main() {
     });
 
     test('returns null for a notification without a destination', () {
-      expect(PendingNotificationRoute.fromData({'action_type': 'none'}), isNull);
+      expect(
+        PendingNotificationRoute.fromData({'action_type': 'none'}),
+        isNull,
+      );
       expect(PendingNotificationRoute.fromData({}), isNull);
     });
   });

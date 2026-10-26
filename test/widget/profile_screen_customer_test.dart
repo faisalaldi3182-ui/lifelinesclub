@@ -12,7 +12,9 @@ import 'test_localization_helper.dart';
 void main() {
   setUpAll(initializeLocalizationForTests);
 
-  testWidgets('renders customer role without the car-wash management section', (tester) async {
+  testWidgets('renders customer role without the car-wash management section', (
+    tester,
+  ) async {
     await pumpLocalized(
       tester,
       ProfileScreen(userName: 'Sara', userRole: 'customer', onLogout: () {}),
@@ -23,8 +25,9 @@ void main() {
     // بدون completedOrders (افتراضياً 0) يظهر لقب "عضو جديد"
     expect(find.text('New Member'), findsOneWidget);
     expect(find.text('Manage Car Wash'), findsNothing);
-    // The wallet's only entry point now that the home balance card is hidden.
-    expect(find.text('My wallet'), findsOneWidget);
-    expect(find.text('Your balance and transactions'), findsOneWidget);
+    // Wallet, wholesale order history and distributors are for car washes
+    // only — a car wash customer (B2C) never sees them.
+    expect(find.text('My wallet'), findsNothing);
+    expect(find.text('Your balance and transactions'), findsNothing);
   });
 }

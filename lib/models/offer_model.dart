@@ -50,7 +50,8 @@ class OfferModel {
   bool get isExpired => endDate.isBefore(DateTime.now());
 
   factory OfferModel.fromFirestore(QueryDocumentSnapshot<Object?> doc) {
-    final data = (doc.data() as Map<String, dynamic>?) ?? const <String, dynamic>{};
+    final data =
+        (doc.data() as Map<String, dynamic>?) ?? const <String, dynamic>{};
 
     String? stringOrNull(Object? value) {
       if (value is! String) return null;
@@ -74,7 +75,8 @@ class OfferModel {
       imageUrl: stringOrNull(data['image_url']),
       // Falls back to legacy field names so offers created before this
       // restructuring still render instead of disappearing.
-      endDate: dateTimeOrNull(data['end_date']) ??
+      endDate:
+          dateTimeOrNull(data['end_date']) ??
           dateTimeOrNull(data['expiry_date']) ??
           dateTimeOrNull(data['valid_until']) ??
           DateTime.now().add(const Duration(hours: 12)),
@@ -86,11 +88,17 @@ class OfferModel {
     );
   }
 
-  String title(String languageCode) => _pick(languageCode, ar: titleAr, en: titleEn);
+  String title(String languageCode) =>
+      _pick(languageCode, ar: titleAr, en: titleEn);
 
-  String desc(String languageCode) => _pick(languageCode, ar: descAr, en: descEn);
+  String desc(String languageCode) =>
+      _pick(languageCode, ar: descAr, en: descEn);
 
-  static String _pick(String languageCode, {required String ar, required String en}) {
+  static String _pick(
+    String languageCode, {
+    required String ar,
+    required String en,
+  }) {
     if (languageCode == 'en' && en.trim().isNotEmpty) return en;
     return ar;
   }

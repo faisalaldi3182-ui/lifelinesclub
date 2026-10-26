@@ -685,7 +685,10 @@ class _WalletScreenState extends State<WalletScreen> {
 // شاشة مسح الباركود (مستقرة وتم إصلاح أخطاء القراءة)
 // ==========================================
 class QRScannerScreen extends StatefulWidget {
-  const QRScannerScreen({super.key});
+  const QRScannerScreen({super.key, this.title});
+
+  /// عنوان الشاشة — الافتراضي "امسح كود الخصم" (الكوبونات).
+  final String? title;
 
   @override
   State<QRScannerScreen> createState() => _QRScannerScreenState();
@@ -732,7 +735,7 @@ class _QRScannerScreenState extends State<QRScannerScreen>
       backgroundColor: Colors.black,
       appBar: AppBar(
         title: Text(
-          'wallet.scanDiscountCodeTitle'.tr(),
+          widget.title ?? 'wallet.scanDiscountCodeTitle'.tr(),
           style: const TextStyle(
             color: Colors.white,
             fontSize: 16,

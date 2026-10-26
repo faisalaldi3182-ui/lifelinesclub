@@ -9,7 +9,9 @@ import 'test_localization_helper.dart';
 void main() {
   setUpAll(initializeLocalizationForTests);
 
-  testWidgets('swiping a notification deletes it for this user only', (tester) async {
+  testWidgets('swiping a notification deletes it for this user only', (
+    tester,
+  ) async {
     final firestore = FakeFirebaseFirestore();
     final dismissedDoc = await firestore.collection('notifications').add({
       'title': 'Flash sale is live now! ⚡',
@@ -33,7 +35,10 @@ void main() {
 
     expect(find.text('Flash sale is live now! ⚡'), findsOneWidget);
 
-    await tester.drag(find.text('Flash sale is live now! ⚡'), const Offset(-500, 0));
+    await tester.drag(
+      find.text('Flash sale is live now! ⚡'),
+      const Offset(-500, 0),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Flash sale is live now! ⚡'), findsNothing);

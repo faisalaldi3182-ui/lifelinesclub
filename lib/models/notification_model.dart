@@ -65,7 +65,8 @@ class NotificationModel {
     QueryDocumentSnapshot<Object?> doc, {
     bool isRead = false,
   }) {
-    final data = (doc.data() as Map<String, dynamic>?) ?? const <String, dynamic>{};
+    final data =
+        (doc.data() as Map<String, dynamic>?) ?? const <String, dynamic>{};
 
     String? stringOrNull(Object? value) {
       if (value is! String) return null;
@@ -78,7 +79,8 @@ class NotificationModel {
     // here so old notifications keep working exactly like new ones.
     String actionType;
     if (data['action_type'] != null) {
-      actionType = stringOrNull(data['action_type']) ?? NotificationActionType.none;
+      actionType =
+          stringOrNull(data['action_type']) ?? NotificationActionType.none;
     } else {
       switch (data['route']) {
         case '/offers':
@@ -111,12 +113,15 @@ class NotificationModel {
       body: (data['body'] ?? data['message'] ?? '').toString(),
       imageUrl: stringOrNull(data['image_url']),
       actionType: actionType,
-      actionId: stringOrNull(data['action_id']) ?? stringOrNull(data['route_id']),
+      actionId:
+          stringOrNull(data['action_id']) ?? stringOrNull(data['route_id']),
       category: category,
       route: destination?.route,
       arguments: destination?.arguments ?? const {},
       isRead: isRead,
-      sentAt: data['sent_at'] is Timestamp ? (data['sent_at'] as Timestamp).toDate() : null,
+      sentAt: data['sent_at'] is Timestamp
+          ? (data['sent_at'] as Timestamp).toDate()
+          : null,
     );
   }
 }

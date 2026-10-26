@@ -18,6 +18,10 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
 
   bool _isLoading = false;
 
+  /// نوع الحساب — إجباري (car_wash أو customer)، مفيش اختيار افتراضي عشان
+  /// محدش يتسجّل بالنوع الغلط من غير ما ياخد باله.
+  String? _role;
+
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
@@ -37,6 +41,21 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
 
   // دالة حفظ البيانات في قاعدة البيانات Firestore
   Future<void> _saveProfile() async {
+    if (_role == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'completeProfile.roleRequired'.tr(),
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Colors.black,
+            ),
+          ),
+          backgroundColor: neonYellow,
+        ),
+      );
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
@@ -50,8 +69,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
           'uid': user.uid,
           'name': _nameController.text.trim(),
           'phone': user.phoneNumber ?? '',
-          // B2B: كل حساب جديد صاحب مغسلة/عمل — لا اختيار لنوع الحساب
-          'role': AccessPolicy.registrationRole,
+          // صاحب مغسلة أو عميل — نفس القائمة في firestore.rules
+          'role': _role,
           'created_at': FieldValue.serverTimestamp(),
         });
 
@@ -151,7 +170,31 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 13, color: textDim),
                 ),
-                const SizedBox(height: 40),
+                const SizedBox(height: 28),
+
+                // نوع الحساب
+                Text(
+                  'completeProfile.roleQuestion'.tr(),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                for (final role in AccessPolicy.registrationRoles) ...[
+                  _RoleCard(
+                    selected: _role == role,
+                    icon: role == AccessPolicy.customerRole
+                        ? Icons.directions_car_filled_rounded
+                        : Icons.local_car_wash_rounded,
+                    title: 'completeProfile.role_$role'.tr(),
+                    subtitle: 'completeProfile.role_${role}_hint'.tr(),
+                    onTap: () => setState(() => _role = role),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                const SizedBox(height: 18),
 
                 // حقل الاسم
                 TextFormField(
@@ -161,7 +204,13 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                     fontWeight: FontWeight.bold,
                   ),
                   decoration: InputDecoration(
-                    labelText: 'completeProfile.nameLabel'.tr(),
+                    labelText: switch (_role) {
+                      AccessPolicy.carWashRole =>
+                        'completeProfile.nameLabel'.tr(),
+                      AccessPolicy.customerRole =>
+                        'completeProfile.customerNameLabel'.tr(),
+                      _ => 'completeProfile.genericNameLabel'.tr(),
+                    },
                     labelStyle: TextStyle(color: textDim),
                     prefixIcon: Icon(Icons.person_rounded, color: neonYellow),
                     filled: true,
@@ -213,6 +262,81 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RoleCard extends StatelessWidget {
+  const _RoleCard({
+    required this.selected,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  static const Color _neon = Color(0xFFD8FA00);
+  static const Color _card = Color(0xFF1A1A24);
+  static const Color _dim = Color(0xFF8E8E93);
+
+  final bool selected;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? _neon.withValues(alpha: 0.1) : _card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: selected ? _neon : Colors.white.withValues(alpha: 0.06),
+          width: selected ? 1.6 : 1,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Icon(icon, color: selected ? _neon : _dim, size: 30),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: _dim,
+                        fontSize: 12.5,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                color: selected ? _neon : _dim,
+              ),
+            ],
           ),
         ),
       ),

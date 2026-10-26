@@ -15,6 +15,7 @@ class CourseVideo {
     required this.descriptionEn,
     required this.duration,
     required this.videoUrl,
+    this.thumbnailUrl = '',
   });
 
   final String id;
@@ -26,6 +27,9 @@ class CourseVideo {
   final String descriptionEn;
   final String duration;
   final String videoUrl;
+
+  /// صورة الغلاف التي رفعها الأدمن (أو لقطة من الفيديو) — فارغة إن لم تُحدَّد.
+  final String thumbnailUrl;
 
   factory CourseVideo.fromFirestore(String id, Map<String, dynamic> data) {
     return CourseVideo(
@@ -39,6 +43,7 @@ class CourseVideo {
       descriptionEn: (data['description_en'] ?? '').toString(),
       duration: (data['duration'] ?? '').toString(),
       videoUrl: (data['video_url'] ?? '').toString(),
+      thumbnailUrl: (data['thumbnail_url'] ?? '').toString(),
     );
   }
 

@@ -14,17 +14,26 @@ void main() {
     await initializeLocalizationForTests();
   });
 
-  testWidgets('login shows the terms/privacy consent and its links open the pages', (tester) async {
-    await pumpLocalized(tester, const LoginScreen());
+  testWidgets(
+    'login shows the terms/privacy consent and its links open the pages',
+    (tester) async {
+      await pumpLocalized(tester, const LoginScreen());
 
-    expect(find.textContaining('By continuing, you agree to the'), findsOneWidget);
+      expect(
+        find.textContaining('By continuing, you agree to the'),
+        findsOneWidget,
+      );
 
-    await tester.ensureVisible(find.text('Privacy Policy'));
-    await tester.tap(find.text('Privacy Policy'));
-    await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Privacy Policy'));
+      await tester.tap(find.text('Privacy Policy'));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(StaticInfoScreen), findsOneWidget);
-    // The updated policy describes in-app deletion, not "contact us".
-    expect(find.textContaining('My Account → Delete account'), findsOneWidget);
-  });
+      expect(find.byType(StaticInfoScreen), findsOneWidget);
+      // The updated policy describes in-app deletion, not "contact us".
+      expect(
+        find.textContaining('My Account → Delete account'),
+        findsOneWidget,
+      );
+    },
+  );
 }

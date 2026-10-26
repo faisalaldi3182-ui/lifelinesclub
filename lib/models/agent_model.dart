@@ -59,7 +59,8 @@ class AgentModel {
   final List<String> servicesTagsEn;
 
   factory AgentModel.fromFirestore(QueryDocumentSnapshot<Object?> doc) {
-    final data = (doc.data() as Map<String, dynamic>?) ?? const <String, dynamic>{};
+    final data =
+        (doc.data() as Map<String, dynamic>?) ?? const <String, dynamic>{};
 
     double asDouble(Object? value) {
       if (value is num) return value.toDouble();
@@ -75,7 +76,10 @@ class AgentModel {
 
     List<String> stringList(Object? value) {
       if (value is! List) return const [];
-      return value.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+      return value
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
     }
 
     return AgentModel(
@@ -98,9 +102,11 @@ class AgentModel {
     );
   }
 
-  String name(String languageCode) => _pick(languageCode, ar: nameAr, en: nameEn);
+  String name(String languageCode) =>
+      _pick(languageCode, ar: nameAr, en: nameEn);
 
-  String address(String languageCode) => _pick(languageCode, ar: addressAr, en: addressEn);
+  String address(String languageCode) =>
+      _pick(languageCode, ar: addressAr, en: addressEn);
 
   /// `null` when neither language has working hours set for this agent.
   String? workingHours(String languageCode) {
@@ -115,11 +121,16 @@ class AgentModel {
   /// entered, otherwise the Arabic ones — same fallback rule as every
   /// other bilingual field, just applied to a list instead of a string.
   List<String> servicesTags(String languageCode) {
-    if (languageCode == 'en' && servicesTagsEn.isNotEmpty) return servicesTagsEn;
+    if (languageCode == 'en' && servicesTagsEn.isNotEmpty)
+      return servicesTagsEn;
     return servicesTagsAr;
   }
 
-  static String _pick(String languageCode, {required String ar, required String en}) {
+  static String _pick(
+    String languageCode, {
+    required String ar,
+    required String en,
+  }) {
     if (languageCode == 'en' && en.trim().isNotEmpty) return en;
     return ar;
   }

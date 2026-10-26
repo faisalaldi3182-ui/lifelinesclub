@@ -1,0 +1,145 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import 'car_wash_models.dart';
+
+/// حالة الكارت الفعلية (الانتهاء بيتحسب من التاريخ، نفس منطق السيرفر).
+enum WashCardStatus { active, usedUp, expired, cancelled }
+
+/// بادئة محتوى الـ QR — نفس `QR_PREFIX` في functions/wash_cards.js.
+const String washCardQrPrefix = 'LLWC:';
+
+/// كارت غسيل عند العميل — `wash_cards/{id}`. بيتعمل على السيرفر بس (منح
+/// الأدمن الآن، والشراء لاحقاً)، والخصم بيتم على السيرفر بس.
+class WashCard {
+  const WashCard({
+    required this.id,
+    required this.washId,
+    required this.washName,
+    required this.washLogoUrl,
+    required this.packageNameAr,
+    required this.packageNameEn,
+    required this.size,
+    required this.plate,
+    required this.washesTotal,
+    required this.washesRemaining,
+    required this.branchScope,
+    required this.branchName,
+    required this.purchasedAt,
+    required this.expiresAt,
+    required this.rawStatus,
+    required this.qrToken,
+    required this.shortCode,
+    this.isTest = false,
+    this.source = 'purchase',
+  });
+
+  final String id;
+  final String washId;
+  final String washName;
+  final String washLogoUrl;
+  final String packageNameAr;
+  final String packageNameEn;
+  final VehicleSize? size;
+  final String? plate;
+  final int washesTotal;
+  final int washesRemaining;
+  final BranchScope branchScope;
+  final String? branchName;
+  final DateTime? purchasedAt;
+  final DateTime? expiresAt;
+  final String rawStatus;
+  final String qrToken;
+  final String shortCode;
+
+  /// من البوابة التجريبية — مش مدفوع فعلاً.
+  final bool isTest;
+
+  /// purchase | admin_grant
+  final String source;
+
+  /// زرار "محاكاة غسلة" يظهر بس على الكروت التجريبية والممنوحة للتجربة
+  /// (السيرفر بيرفض أي كارت تاني).
+  bool get canSimulate => isTest || source == 'admin_grant';
+
+  String packageName(String languageCode) =>
+      languageCode == 'en' && packageNameEn.trim().isNotEmpty
+      ? packageNameEn
+      : packageNameAr;
+
+  /// محتوى الـ QR اللي المغسلة بتمسحه.
+  String get qrData => '$washCardQrPrefix$qrToken';
+
+  /// "K7QM-3XPA" — أسهل في القراية والكتابة بالإيد.
+  String get displayCode => shortCode.length == 8
+      ? '${shortCode.substring(0, 4)}-${shortCode.substring(4)}'
+      : shortCode;
+
+  WashCardStatus statusAt(DateTime now) {
+    if (rawStatus == 'cancelled') return WashCardStatus.cancelled;
+    if (washesRemaining <= 0) return WashCardStatus.usedUp;
+    final expires = expiresAt;
+    if (expires != null && !expires.isAfter(now)) return WashCardStatus.expired;
+    return WashCardStatus.active;
+  }
+
+  factory WashCard.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data() ?? const <String, dynamic>{};
+    DateTime? date(Object? v) => v is Timestamp ? v.toDate() : null;
+    int count(Object? v) => v is num ? v.toInt() : 0;
+    return WashCard(
+      id: doc.id,
+      washId: (d['wash_id'] ?? '').toString(),
+      washName: (d['wash_name'] ?? '').toString(),
+      washLogoUrl: (d['wash_logo_url'] ?? '').toString(),
+      packageNameAr: (d['package_name_ar'] ?? '').toString(),
+      packageNameEn: (d['package_name_en'] ?? '').toString(),
+      size: VehicleSizeX.fromKey(d['size']),
+      plate: d['plate']?.toString(),
+      washesTotal: count(d['washes_total']),
+      washesRemaining: count(d['washes_remaining']),
+      branchScope: d['branch_scope'] == 'single'
+          ? BranchScope.single
+          : BranchScope.all,
+      branchName: d['branch_name']?.toString(),
+      purchasedAt: date(d['purchased_at']),
+      expiresAt: date(d['expires_at']),
+      rawStatus: (d['status'] ?? 'active').toString(),
+      qrToken: (d['qr_token'] ?? '').toString(),
+      shortCode: (d['short_code'] ?? '').toString(),
+      isTest: d['is_test'] == true,
+      source: (d['source'] ?? 'purchase').toString(),
+    );
+  }
+}
+
+/// غسلة اتسجّلت على كارت.
+class WashRedemption {
+  const WashRedemption({
+    required this.at,
+    required this.branchName,
+    required this.remainingAfter,
+    this.simulated = false,
+  });
+
+  final DateTime? at;
+  final String branchName;
+  final int remainingAfter;
+
+  /// اتسجّلت بزرار "محاكاة غسلة" على كارت تجريبي.
+  final bool simulated;
+
+  factory WashRedemption.fromFirestore(
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    final d = doc.data() ?? const <String, dynamic>{};
+    final at = d['at'];
+    return WashRedemption(
+      at: at is Timestamp ? at.toDate() : null,
+      branchName: (d['branch_name'] ?? '').toString(),
+      remainingAfter: d['remaining_after'] is num
+          ? (d['remaining_after'] as num).toInt()
+          : 0,
+      simulated: d['simulated'] == true,
+    );
+  }
+}

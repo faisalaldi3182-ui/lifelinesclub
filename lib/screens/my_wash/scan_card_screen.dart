@@ -1,0 +1,556 @@
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../models/car_wash_models.dart';
+import '../../services/wash_card_service.dart';
+import '../wallet_screen.dart' show QRScannerScreen;
+import 'wash_ui.dart';
+
+/// "مسح كارت عميل": الموظف يمسح الـ QR (أو يكتب الكود) ← يشوف العميل
+/// والباقة والباقي ← "تسجيل غسلة". الخصم نفسه على السيرفر (redeemWashCard).
+class ScanCardScreen extends StatefulWidget {
+  const ScanCardScreen({super.key});
+
+  @override
+  State<ScanCardScreen> createState() => _ScanCardScreenState();
+}
+
+class _ScanCardScreenState extends State<ScanCardScreen> {
+  static const _lastBranchKey = 'wash_scan_last_branch';
+
+  final _service = WashCardService();
+  final _codeController = TextEditingController();
+
+  bool _busy = false;
+  CardLookup? _lookup;
+  String? _branchId;
+
+  /// ثابت لنفس الكارت المعروض — لو الموظف داس مرتين ما يتخصمش مرتين.
+  String _requestId = WashCardService.newRequestId();
+  RedeemResult? _result;
+  String? _error;
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _scan() async {
+    final code = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => QRScannerScreen(title: 'scanCard.scanTitle'.tr()),
+      ),
+    );
+    if (code != null && mounted) await _find(code);
+  }
+
+  Future<void> _find(String code) async {
+    if (code.trim().isEmpty) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _error = null;
+      _lookup = null;
+      _result = null;
+    });
+    try {
+      final lookup = await _service.lookup(code);
+      final prefs = await SharedPreferences.getInstance();
+      final last = prefs.getString(_lastBranchKey);
+      final card = lookup.card;
+      // كارت فرع واحد ← فرعه؛ غير كده آخر فرع اختاره الموظف، أو الوحيد
+      String? branch;
+      if (card.branchScope == 'single') {
+        branch = card.branchId;
+      } else if (lookup.branches.any((b) => b.id == last)) {
+        branch = last;
+      } else if (lookup.branches.length == 1) {
+        branch = lookup.branches.first.id;
+      }
+      if (!mounted) return;
+      setState(() {
+        _lookup = lookup;
+        _branchId = branch;
+        _requestId = WashCardService.newRequestId();
+        _busy = false;
+      });
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e.message ?? 'scanCard.lookupError'.tr();
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'scanCard.lookupError'.tr();
+      });
+    }
+  }
+
+  Future<void> _redeem() async {
+    final lookup = _lookup;
+    final branchId = _branchId;
+    if (lookup == null) return;
+    if (branchId == null) {
+      WashUi.snack(context, 'scanCard.chooseBranch'.tr(), error: true);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final result = await _service.redeem(
+        cardId: lookup.card.id,
+        branchId: branchId,
+        requestId: _requestId,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_lastBranchKey, branchId);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _result = result;
+      });
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e.message ?? 'scanCard.redeemError'.tr();
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = 'scanCard.redeemError'.tr();
+      });
+    }
+  }
+
+  void _reset() => setState(() {
+    _lookup = null;
+    _result = null;
+    _error = null;
+    _codeController.clear();
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final lookup = _lookup;
+    final result = _result;
+    return Scaffold(
+      backgroundColor: WashUi.bg,
+      appBar: WashUi.appBar('scanCard.title'.tr()),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        children: [
+          if (result != null && lookup != null)
+            _Success(card: lookup.card, result: result, onNext: _reset)
+          else if (lookup != null)
+            _buildCard(lookup)
+          else
+            _buildFinder(),
+          if (_error != null) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: WashUi.danger.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: WashUi.danger.withValues(alpha: 0.4)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.error_outline, color: WashUi.danger),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFinder() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 12),
+        Material(
+          color: WashUi.neon,
+          borderRadius: BorderRadius.circular(24),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(24),
+            onTap: _busy ? null : _scan,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 36),
+              child: Column(
+                children: [
+                  const Icon(
+                    Icons.qr_code_scanner_rounded,
+                    size: 64,
+                    color: Colors.black,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'scanCard.scanButton'.tr(),
+                    style: const TextStyle(
+                      color: Colors.black,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Text(
+          'scanCard.orCode'.tr(),
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: WashUi.dim),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _codeController,
+                textCapitalization: TextCapitalization.characters,
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(
+                  color: Colors.white,
+                  letterSpacing: 2,
+                  fontWeight: FontWeight.bold,
+                ),
+                decoration: WashUi.input(
+                  'scanCard.codeLabel'.tr(),
+                  hint: 'K7QM-3XPA',
+                  icon: Icons.keyboard_alt_outlined,
+                ),
+                onSubmitted: _find,
+              ),
+            ),
+            const SizedBox(width: 10),
+            SizedBox(
+              height: 56,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: WashUi.card,
+                  foregroundColor: WashUi.neon,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: _busy ? null : () => _find(_codeController.text),
+                child: _busy
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text('scanCard.find'.tr()),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCard(CardLookup lookup) {
+    final card = lookup.card;
+    final size = VehicleSizeX.fromKey(card.size);
+    final languageCode = context.locale.languageCode;
+    final packageName =
+        languageCode == 'en' && card.packageNameEn.trim().isNotEmpty
+        ? card.packageNameEn
+        : card.packageNameAr;
+    final singleBranch = card.branchScope == 'single';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (card.isTest)
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: WashUi.warning.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: WashUi.warning.withValues(alpha: 0.5)),
+            ),
+            child: Text(
+              'scanCard.testCard'.tr(),
+              style: const TextStyle(
+                color: WashUi.warning,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: WashUi.card,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: card.canRedeem
+                  ? WashUi.neon.withValues(alpha: 0.4)
+                  : WashUi.danger.withValues(alpha: 0.5),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.person_rounded,
+                    color: WashUi.neon,
+                    size: 28,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          card.customerName.isEmpty ? '—' : card.customerName,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            card.customerPhone,
+                            style: const TextStyle(color: WashUi.dim),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(height: 26, color: Colors.white10),
+              _Line('scanCard.package'.tr(), packageName),
+              if (size != null) _Line('scanCard.size'.tr(), size.labelKey.tr()),
+              if (card.plate != null)
+                _Line('scanCard.plate'.tr(), card.plate!, highlight: true),
+              _Line(
+                'scanCard.remaining'.tr(),
+                'scanCard.remainingValue'.tr(
+                  namedArgs: {
+                    'n': '${card.washesRemaining}',
+                    'total': '${card.washesTotal}',
+                  },
+                ),
+                highlight: true,
+              ),
+              _Line(
+                'scanCard.expires'.tr(),
+                card.expiresAt == null
+                    ? '—'
+                    : '${card.expiresAt!.year}/${card.expiresAt!.month.toString().padLeft(2, '0')}/${card.expiresAt!.day.toString().padLeft(2, '0')}',
+              ),
+              if (singleBranch)
+                _Line('scanCard.validBranch'.tr(), card.branchName ?? '—'),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        if (!card.canRedeem)
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: WashUi.danger.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              'scanCard.status_${card.status}'.tr(),
+              style: const TextStyle(
+                color: WashUi.danger,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          )
+        else ...[
+          if (!singleBranch && lookup.branches.length > 1) ...[
+            Text(
+              'scanCard.whichBranch'.tr(),
+              style: const TextStyle(color: WashUi.dim),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final b in lookup.branches)
+                  ChoiceChip(
+                    label: Text(b.name),
+                    selected: _branchId == b.id,
+                    onSelected: (_) => setState(() => _branchId = b.id),
+                    selectedColor: WashUi.neon,
+                    backgroundColor: WashUi.card,
+                    labelStyle: TextStyle(
+                      color: _branchId == b.id ? Colors.black : Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    side: BorderSide.none,
+                    showCheckmark: false,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (card.plate != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                'scanCard.checkPlate'.tr(),
+                style: const TextStyle(color: WashUi.warning, fontSize: 13),
+              ),
+            ),
+          ElevatedButton.icon(
+            style: WashUi.primaryButton(),
+            onPressed: _busy ? null : _redeem,
+            icon: _busy
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: Colors.black,
+                    ),
+                  )
+                : const Icon(Icons.check_circle_rounded),
+            label: Text('scanCard.redeem'.tr()),
+          ),
+        ],
+        const SizedBox(height: 10),
+        TextButton(
+          onPressed: _busy ? null : _reset,
+          child: Text(
+            'scanCard.scanAnother'.tr(),
+            style: const TextStyle(color: WashUi.dim),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Line extends StatelessWidget {
+  const _Line(this.label, this.value, {this.highlight = false});
+
+  final String label;
+  final String value;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(label, style: const TextStyle(color: WashUi.dim)),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                color: highlight ? WashUi.neon : Colors.white,
+                fontWeight: highlight ? FontWeight.w800 : FontWeight.w600,
+                fontSize: highlight ? 16 : 14,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Success extends StatelessWidget {
+  const _Success({
+    required this.card,
+    required this.result,
+    required this.onNext,
+  });
+
+  final ScannedCard card;
+  final RedeemResult result;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const SizedBox(height: 24),
+        const Icon(Icons.check_circle_rounded, color: WashUi.success, size: 90),
+        const SizedBox(height: 14),
+        Text(
+          'scanCard.doneTitle'.tr(),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          card.customerName,
+          style: const TextStyle(color: WashUi.dim, fontSize: 15),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          result.remaining > 0
+              ? 'scanCard.doneRemaining'.tr(
+                  namedArgs: {
+                    'n': '${result.remaining}',
+                    'total': '${result.washesTotal}',
+                  },
+                )
+              : 'scanCard.doneLast'.tr(),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: WashUi.neon,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'scanCard.notified'.tr(),
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: WashUi.dim, fontSize: 13),
+        ),
+        const SizedBox(height: 28),
+        ElevatedButton.icon(
+          style: WashUi.primaryButton(),
+          onPressed: onNext,
+          icon: const Icon(Icons.qr_code_scanner_rounded),
+          label: Text('scanCard.scanAnother'.tr()),
+        ),
+      ],
+    );
+  }
+}

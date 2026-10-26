@@ -1,6 +1,11 @@
 /// أنواع الإجراء الممكنة عند الضغط على بانر — أي قيمة أخرى/غير معروفة تُعامل
 /// كـ [BannerActionType.marketing] (الافتراضي الآمن).
-enum BannerActionType { product, external, marketing }
+///
+/// [odooSignup]: ينشئ للعميل حساباً في Odoo الخاص بالشريك (بعد موافقته) ثم
+/// يفتح [BannerModel.externalLink].
+///
+/// [leadForm]: يفتح فورم اشتراك (الاسم/الجوال/الإيميل) يتابعه صاحب الإعلان.
+enum BannerActionType { product, external, leadForm, odooSignup, marketing }
 
 BannerActionType _parseActionType(Object? value) {
   switch (value?.toString()) {
@@ -8,6 +13,10 @@ BannerActionType _parseActionType(Object? value) {
       return BannerActionType.product;
     case 'external':
       return BannerActionType.external;
+    case 'lead_form':
+      return BannerActionType.leadForm;
+    case 'odoo_signup':
+      return BannerActionType.odooSignup;
     default:
       return BannerActionType.marketing;
   }
@@ -28,6 +37,9 @@ class BannerPlacement {
   static const String home = 'home';
   static const String productsTop = 'products_top';
   static const String productsBottom = 'products_bottom';
+
+  /// الرئيسية بتاعة العملاء (اكتشاف المغاسل).
+  static const String customerHome = 'customer_home';
 }
 
 /// يطابق حقل `placement` الخام القادم من Firestore مقابل مخطط القيم
@@ -39,6 +51,7 @@ String _normalizePlacement(String raw) {
   switch (raw) {
     case BannerPlacement.productsTop:
     case BannerPlacement.productsBottom:
+    case BannerPlacement.customerHome:
       return raw;
     case 'products':
       return BannerPlacement.productsTop;
@@ -63,6 +76,7 @@ class BannerModel {
     required this.discountTextAr,
     required this.discountTextEn,
     required this.placement,
+    this.leadPartnerName = '',
   });
 
   final String id;
@@ -82,9 +96,13 @@ class BannerModel {
 
   final BannerActionType actionType;
 
-  /// الرابط الخارجي — ذو معنى فقط عندما
-  /// `actionType == BannerActionType.external`.
+  /// الرابط الخارجي — يُفتح مباشرة لـ [BannerActionType.external]، أو بعد
+  /// إنشاء الحساب لـ [BannerActionType.odooSignup].
   final String? externalLink;
+
+  /// صاحب الإعلان في بانر [BannerActionType.leadForm] — يظهر للعميل في
+  /// الفورم (بياناتك هتوصل لـ ...).
+  final String leadPartnerName;
 
   final String? promoCode;
   final String? discountTextAr;
@@ -96,7 +114,9 @@ class BannerModel {
     final String? rawPromoCode = data['promo_code']?.toString();
     final String? rawDiscountAr = data['discount_text_ar']?.toString();
     final String? rawDiscountEn = data['discount_text_en']?.toString();
-    final String rawPlacement = _normalizePlacement((data['placement'] ?? '').toString());
+    final String rawPlacement = _normalizePlacement(
+      (data['placement'] ?? '').toString(),
+    );
 
     return BannerModel(
       id: id,
@@ -124,6 +144,7 @@ class BannerModel {
           ? null
           : rawDiscountEn,
       placement: rawPlacement,
+      leadPartnerName: (data['lead_partner_name'] ?? '').toString(),
     );
   }
 

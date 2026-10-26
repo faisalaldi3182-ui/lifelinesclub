@@ -31,6 +31,7 @@ import 'notifications_screen.dart';
 import 'wallet_screen.dart';
 import '../widgets/load_error_view.dart';
 import '../core/contact_info.dart';
+import 'customer/customer_home_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -370,6 +371,28 @@ class _HomeScreenState extends State<HomeScreen> {
     final String? productIdForThisBuild = _pendingProductId;
     _pendingProductId = null;
 
+    final Widget profileTab = ProfileScreen(
+      userName: userName,
+      userRole: userRole,
+      userPhone: user?.phoneNumber ?? '',
+      completedOrders: completedOrders,
+      walletBalance: walletBalance,
+      loyaltyPoints: loyaltyPoints,
+      isGuest: _isGuest,
+      onSignIn: () => openLoginFromGuest(context),
+      onLogout: _logout,
+      onAccountDeleted: () => Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (context) => const LoginScreen()),
+        (route) => false,
+      ),
+    );
+
+    // عميل مغاسل (B2C) والزائر: واجهة اكتشاف المغاسل والباقات. الزائر
+    // يتصفح عادي، ووقت الشراء يُطلب منه الدخول (ensureSignedIn).
+    if (userRole == 'customer' || _isGuest) {
+      return CustomerHomeScreen(userName: userName, profileTab: profileTab);
+    }
+
     final List<Widget> pages = [
       _buildHomeWithAurora(),
       ProductsScreen(
@@ -381,21 +404,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       const EducationScreen(isHomeTab: true),
       const AgentsScreen(isHomeTab: true),
-      ProfileScreen(
-        userName: userName,
-        userRole: userRole,
-        userPhone: user?.phoneNumber ?? '',
-        completedOrders: completedOrders,
-        walletBalance: walletBalance,
-        loyaltyPoints: loyaltyPoints,
-        isGuest: _isGuest,
-        onSignIn: () => openLoginFromGuest(context),
-        onLogout: _logout,
-        onAccountDeleted: () => Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (context) => const LoginScreen()),
-          (route) => false,
-        ),
-      ),
+      profileTab,
     ];
 
     // إضافة تغليف WillPopScope للتحكم في رسالة الخروج

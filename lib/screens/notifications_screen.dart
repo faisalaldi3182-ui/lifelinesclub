@@ -51,17 +51,26 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   static const Map<String, (IconData, Color)> _categoryStyles = {
     NotificationCategory.admin: (Icons.campaign_rounded, Color(0xFF64D2FF)),
-    NotificationCategory.order: (Icons.local_shipping_rounded, Color(0xFF30D158)),
+    NotificationCategory.order: (
+      Icons.local_shipping_rounded,
+      Color(0xFF30D158),
+    ),
     NotificationCategory.offer: (Icons.local_offer_rounded, Colors.amberAccent),
-    NotificationCategory.product: (Icons.inventory_2_rounded, Colors.blueAccent),
+    NotificationCategory.product: (
+      Icons.inventory_2_rounded,
+      Colors.blueAccent,
+    ),
     NotificationCategory.academy: (Icons.school_rounded, Colors.purpleAccent),
   };
 
   void _openNotification(NotificationModel notification) {
     if (!notification.isRead) {
-      _repository.markAsRead(notification.id).catchError(
-        (Object e) => debugPrint('❌ Failed to mark notification as read: $e'),
-      );
+      _repository
+          .markAsRead(notification.id)
+          .catchError(
+            (Object e) =>
+                debugPrint('❌ Failed to mark notification as read: $e'),
+          );
     }
 
     final String? route = notification.route;
@@ -159,8 +168,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         final List<NotificationModel> notifications = (snapshot.data ?? [])
             .where((n) => !_dismissedIds.contains(n.id))
             .toList();
-        final List<NotificationModel> unread =
-            notifications.where((n) => !n.isRead).toList();
+        final List<NotificationModel> unread = notifications
+            .where((n) => !n.isRead)
+            .toList();
 
         return Scaffold(
           backgroundColor: bgDark,
@@ -215,7 +225,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           body: snapshot.hasError
               ? _buildErrorState(snapshot.error)
               : !snapshot.hasData
-              ? const Center(child: CircularProgressIndicator(color: neonYellow))
+              ? const Center(
+                  child: CircularProgressIndicator(color: neonYellow),
+                )
               : notifications.isEmpty
               ? _buildEmptyState()
               : _buildGroupedList(notifications),
@@ -294,10 +306,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         _categoryStyles[NotificationCategory.admin]!;
 
     return Material(
-      color: isRead ? cardDark : Color.alphaBlend(
-        neonYellow.withValues(alpha: 0.06),
-        cardDark,
-      ),
+      color: isRead
+          ? cardDark
+          : Color.alphaBlend(neonYellow.withValues(alpha: 0.06), cardDark),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
@@ -331,8 +342,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               color: isRead
                                   ? Colors.white.withValues(alpha: 0.85)
                                   : Colors.white,
-                              fontWeight:
-                                  isRead ? FontWeight.w600 : FontWeight.w900,
+                              fontWeight: isRead
+                                  ? FontWeight.w600
+                                  : FontWeight.w900,
                               fontSize: 13.5,
                             ),
                           ),
@@ -372,7 +384,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   /// صورة الإشعار إن وُجدت، وإلا أيقونة نوعه — مع نقطة "غير مقروء" فوقها.
-  Widget _buildLeading(NotificationModel notification, IconData icon, Color color) {
+  Widget _buildLeading(
+    NotificationModel notification,
+    IconData icon,
+    Color color,
+  ) {
     final Widget iconAvatar = Container(
       width: 44,
       height: 44,

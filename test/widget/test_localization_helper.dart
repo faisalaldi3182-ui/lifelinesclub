@@ -5,7 +5,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Wraps [child] the same way lib/main.dart wraps the real app, so widgets
 /// using `.tr()` resolve real strings from assets/translations in tests.
-Widget wrapWithLocalization(Widget child, {Locale locale = const Locale('en', 'US')}) {
+Widget wrapWithLocalization(
+  Widget child, {
+  Locale locale = const Locale('en', 'US'),
+}) {
   return EasyLocalization(
     supportedLocales: const [Locale('ar', 'SA'), Locale('en', 'US')],
     path: 'assets/translations',
@@ -36,7 +39,16 @@ Future<void> initializeLocalizationForTests() async {
 
 /// Call per test's `pumpWidget` + a settle pump. Requires
 /// [initializeLocalizationForTests] to have already run once for the file.
-Future<void> pumpLocalized(WidgetTester tester, Widget child, {Locale locale = const Locale('en', 'US')}) async {
+Future<void> pumpLocalized(
+  WidgetTester tester,
+  Widget child, {
+  Locale locale = const Locale('en', 'US'),
+}) async {
   await tester.pumpWidget(wrapWithLocalization(child, locale: locale));
+  // the translation JSON loads through real async I/O, which fake time
+  // doesn't advance — give it a moment, then settle.
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 300)),
+  );
   await tester.pumpAndSettle();
 }

@@ -1,3 +1,4 @@
+import 'dart:developer' as developer;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -73,6 +74,58 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  /// تشخيص أخطاء الدخول بالجوال: يطبع في Debug Console الرمز والرسالة
+  /// الأصليين من Firebase (لا الرسالة العامة) مع الـ stack trace كاملاً.
+  /// يظهر أيضاً في سجل الجهاز (Xcode Console / adb logcat) لنسخ الإصدار.
+  static void _logAuthError(String stage, Object error, [StackTrace? stack]) {
+    final StackTrace trace =
+        (error is FirebaseException ? error.stackTrace : null) ??
+        stack ??
+        StackTrace.current;
+    final buffer = StringBuffer()
+      ..writeln('================ PHONE AUTH ERROR ================')
+      ..writeln('stage    : $stage')
+      ..writeln('platform : ${Platform.operatingSystem}')
+      ..writeln('type     : ${error.runtimeType}');
+    if (error is FirebaseAuthException) {
+      buffer
+        ..writeln('code     : ${error.code}')
+        ..writeln('message  : ${error.message}')
+        ..writeln('plugin   : ${error.plugin}')
+        ..writeln('email    : ${error.email}')
+        ..writeln('phone    : ${error.phoneNumber}')
+        ..writeln('tenantId : ${error.tenantId}')
+        ..writeln('credential: ${error.credential}');
+    } else if (error is FirebaseException) {
+      buffer
+        ..writeln('code     : ${error.code}')
+        ..writeln('message  : ${error.message}')
+        ..writeln('plugin   : ${error.plugin}');
+    }
+    buffer
+      ..writeln('toString : $error')
+      ..writeln('--------------------- stack ----------------------')
+      ..writeln(trace)
+      ..writeln('==================================================');
+    // debugPrint يقسّم الأسطر الطويلة فلا يقصّها نظام السجل؛ developer.log
+    // يرسل نفس النص كاملاً مع الخطأ والـ stack إلى DevTools.
+    debugPrint(buffer.toString(), wrapWidth: 1024);
+    developer.log(
+      'Phone auth failed at $stage',
+      name: 'PhoneAuth',
+      error: error,
+      stackTrace: trace,
+    );
+  }
+
+  /// الرمز والرسالة الأصليان للمستخدم (لتصويرهما للدعم الفني).
+  static String _describeAuthError(Object error) {
+    if (error is FirebaseException) {
+      return '[${error.code}] ${error.message ?? ''}'.trim();
+    }
+    return error.toString();
+  }
+
   Future<void> _sendOtp() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -96,18 +149,21 @@ class _LoginScreenState extends State<LoginScreen> {
           await _signInWithCredential(credential);
         },
         verificationFailed: (FirebaseAuthException e) {
-          debugPrint('❌ verifyPhoneNumber failed: [${e.code}] ${e.message}');
+          _logAuthError('verifyPhoneNumber.verificationFailed', e);
           if (mounted) {
             setState(() => _isLoading = false);
             // رمز الخطأ يظهر للمستخدم لتسهيل الدعم الفني
             _showError(
               'login.otpSendFailed'.tr(
-                namedArgs: {'error': '[${e.code}] ${e.message}'},
+                namedArgs: {'error': _describeAuthError(e)},
               ),
             );
           }
         },
         codeSent: (String verificationId, int? resendToken) {
+          debugPrint(
+            '✅ [PhoneAuth] codeSent (resendToken: ${resendToken != null})',
+          );
           if (mounted) {
             setState(() {
               _isLoading = false;
@@ -120,21 +176,21 @@ class _LoginScreenState extends State<LoginScreen> {
           _verificationId = verificationId;
         },
       );
-    } on FirebaseAuthException catch (e) {
-      debugPrint('❌ verifyPhoneNumber threw: [${e.code}] ${e.message}');
+    } on FirebaseAuthException catch (e, stack) {
+      _logAuthError('verifyPhoneNumber.threw', e, stack);
       if (mounted) {
         setState(() => _isLoading = false);
         _showError(
-          'login.otpSendFailed'.tr(
-            namedArgs: {'error': '[${e.code}] ${e.message}'},
-          ),
+          'login.otpSendFailed'.tr(namedArgs: {'error': _describeAuthError(e)}),
         );
       }
-    } catch (e) {
-      debugPrint('❌ verifyPhoneNumber unexpected error: $e');
+    } catch (e, stack) {
+      _logAuthError('verifyPhoneNumber.unexpected', e, stack);
       if (mounted) {
         setState(() => _isLoading = false);
-        _showError('login.unexpectedError'.tr());
+        _showError(
+          'login.otpSendFailed'.tr(namedArgs: {'error': _describeAuthError(e)}),
+        );
       }
     }
   }
@@ -153,7 +209,8 @@ class _LoginScreenState extends State<LoginScreen> {
         smsCode: _otpController.text.trim(),
       );
       await _signInWithCredential(credential);
-    } catch (e) {
+    } catch (e, stack) {
+      _logAuthError('verifyOtp.credential', e, stack);
       if (mounted) {
         setState(() => _isLoading = false);
         _showError('login.otpInvalidOrExpired'.tr());
@@ -218,13 +275,24 @@ class _LoginScreenState extends State<LoginScreen> {
           }
         }
       }
-    } catch (e) {
+    } catch (e, stack) {
+      _logAuthError('signInWithCredential', e, stack);
       if (mounted) {
         setState(() => _isLoading = false);
 
         // --- التعديل السحري لمنع الخطأ الوهمي للتعارض ---
         if (_auth.currentUser == null) {
-          _showError('login.signInFailed'.tr());
+          final bool wrongCode =
+              e is FirebaseAuthException &&
+              (e.code == 'invalid-verification-code' ||
+                  e.code == 'session-expired');
+          _showError(
+            wrongCode
+                ? 'login.otpInvalidOrExpired'.tr()
+                : 'login.signInFailed'.tr(
+                    namedArgs: {'error': _describeAuthError(e)},
+                  ),
+          );
         }
       }
     }

@@ -22,7 +22,9 @@ void main() {
     await EasyLocalization.ensureInitialized();
   });
 
-  testWidgets('app boots into SplashScreen with the Arabic default locale', (tester) async {
+  testWidgets('app boots into SplashScreen with the Arabic default locale', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       EasyLocalization(
         supportedLocales: const [Locale('ar', 'SA'), Locale('en', 'US')],
@@ -34,6 +36,9 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1600));
 

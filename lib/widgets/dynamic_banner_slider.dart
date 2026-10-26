@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/banner_model.dart';
 import '../screens/offers_screen.dart';
 import '../screens/products_screen.dart';
+import '../services/odoo_signup_service.dart';
+import 'guest_gate.dart';
+import 'lead_form_sheet.dart';
 import 'load_error_view.dart';
 
 /// سلايدر البانرات الترويجية — ويدجت عامة قابلة لإعادة الاستخدام في أي
@@ -80,6 +84,13 @@ class _DynamicBannerSliderState extends State<DynamicBannerSlider> {
       case BannerActionType.external:
         _openBannerExternalLink(banner.externalLink);
         break;
+      case BannerActionType.leadForm:
+        if (!ensureSignedIn(context)) return;
+        showLeadFormSheet(context, banner);
+        break;
+      case BannerActionType.odooSignup:
+        _handleOdooSignup(banner);
+        break;
       case BannerActionType.marketing:
         _openOffersScreen();
         break;
@@ -101,6 +112,156 @@ class _DynamicBannerSliderState extends State<DynamicBannerSlider> {
         );
       }
     }
+  }
+
+  /// بانر الشريك: موافقة العميل على مشاركة بياناته ← إنشاء حسابه في Odoo
+  /// عبر الـ Cloud Function ← فتح تطبيق/موقع الشريك.
+  Future<void> _handleOdooSignup(BannerModel banner) async {
+    // الخطوات تُكتب بالترتيب: الضغطة أولاً ثم القرار، حتى لا تصل "ضغط"
+    // بعد "وافق" فتُرجِع الحالة للخلف.
+    final Future<void> clickRecorded = OdooSignupService.recordStep(
+      bannerId: banner.id,
+      status: 'clicked',
+    );
+    final bool? agreed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF16121F),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+        title: Text(
+          'odooSignup.consentTitle'.tr(),
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+          ),
+        ),
+        content: Text(
+          'odooSignup.consentBody'.tr(),
+          style: const TextStyle(color: Color(0xFFB8B5C0), height: 1.6),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(
+              'odooSignup.cancel'.tr(),
+              style: const TextStyle(color: Color(0xFF8E8E93)),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _neonColor,
+              foregroundColor: Colors.black,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text(
+              'odooSignup.agree'.tr(),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+    await clickRecorded;
+    if (agreed != true) {
+      OdooSignupService.recordStep(bannerId: banner.id, status: 'declined');
+      return;
+    }
+    if (!mounted) return;
+    // ننتظرها حتى تُسجَّل الموافقة قبل أن تكتب الـ Function النتيجة
+    await OdooSignupService.recordStep(
+      bannerId: banner.id,
+      status: 'consented',
+    );
+    if (!mounted) return;
+
+    final NavigatorState rootNavigator = Navigator.of(
+      context,
+      rootNavigator: true,
+    );
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: const Color(0xFF16121F),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(color: _neonColor),
+                const SizedBox(height: 16),
+                Text(
+                  'odooSignup.creating'.tr(),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    decoration: TextDecoration.none,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    OdooSignupResult? result;
+    String errorKey = 'odooSignup.error';
+    try {
+      result = await OdooSignupService.createAccount(bannerId: banner.id);
+    } on FirebaseFunctionsException catch (e) {
+      if (e.code == 'not-found' || e.code == 'failed-precondition') {
+        errorKey = 'odooSignup.unavailable';
+      }
+      debugPrint('⚠️ createOdooAccount failed: ${e.code} ${e.message}');
+    } catch (e) {
+      debugPrint('⚠️ createOdooAccount failed: $e');
+    }
+
+    rootNavigator.pop(); // إغلاق مؤشر التحميل
+    if (!mounted) return;
+
+    if (result == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(errorKey.tr()),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          (result.alreadyLinked
+                  ? 'odooSignup.alreadyLinked'
+                  : 'odooSignup.success')
+              .tr(),
+          style: const TextStyle(
+            color: Colors.black,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        backgroundColor: _neonColor,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        margin: const EdgeInsets.all(16),
+      ),
+    );
+    await _openBannerExternalLink(result.redirectUrl);
   }
 
   void _copyBannerPromoCode(String code) {
@@ -368,6 +529,12 @@ class _DynamicBannerSliderState extends State<DynamicBannerSlider> {
         break;
       case BannerActionType.external:
         label = 'home.bannerVisitLink'.tr();
+        break;
+      case BannerActionType.leadForm:
+        label = 'leadForm.cta'.tr();
+        break;
+      case BannerActionType.odooSignup:
+        label = 'odooSignup.cta'.tr();
         break;
       case BannerActionType.marketing:
         label = 'home.bannerDiscoverOffer'.tr();

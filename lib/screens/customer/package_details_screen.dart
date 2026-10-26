@@ -1,0 +1,543 @@
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
+import 'package:flutter/material.dart';
+
+import '../../models/car_wash_models.dart';
+import '../../services/wash_discovery_service.dart';
+import '../../widgets/guest_gate.dart';
+import '../my_wash/wash_ui.dart';
+import 'checkout_sheet.dart';
+import 'customer_ui.dart';
+import 'customer_widgets.dart';
+import 'discover_cards.dart';
+import 'wash_details_screen.dart';
+
+/// تفاصيل باقة: هيدر بألوان المغسلة، اختيار حجم العربية، ملخص السعر،
+/// خطوات الاستخدام، وتفاصيل الباقة والمغسلة اللي بتقدمها.
+class PackageDetailsScreen extends StatefulWidget {
+  const PackageDetailsScreen({
+    super.key,
+    required this.package,
+    required this.wash,
+    this.fromWashScreen = false,
+  });
+
+  final WashPackage package;
+  final NearbyWash wash;
+
+  /// جاي من بروفايل المغسلة؟ كارت المغسلة يرجّع بدل ما يفتحها تاني.
+  final bool fromWashScreen;
+
+  @override
+  State<PackageDetailsScreen> createState() => _PackageDetailsScreenState();
+}
+
+class _PackageDetailsScreenState extends State<PackageDetailsScreen> {
+  late VehicleSize _size = widget.package.prices.first.size;
+
+  WashPackage get package => widget.package;
+  NearbyWash get wash => widget.wash;
+
+  double get _price => package.prices.firstWhere((p) => p.size == _size).price;
+
+  void _buy() {
+    // الزائر يتصفح عادي، لكن الشراء لازم حساب
+    if (!ensureSignedIn(context, messageKey: 'guest.buyPackageMessage')) {
+      return;
+    }
+    showCheckoutSheet(context, package: package, wash: wash, size: _size);
+  }
+
+  void _openWash() {
+    if (widget.fromWashScreen) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => WashDetailsScreen(item: wash)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final languageCode = context.locale.languageCode;
+    final perWash = _price / package.washesCount;
+    final currency = 'carWash.currency'.tr();
+
+    return Scaffold(
+      backgroundColor: WashUi.bg,
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        automaticallyImplyLeading: false,
+        leading: CRoundButton(
+          icon: backIcon(context),
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
+      bottomNavigationBar: _BuyBar(
+        price: _price,
+        sizeLabel: _size.labelKey.tr(),
+        onBuy: _buy,
+      ),
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          _Hero(package: package, wash: wash),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(CUi.gutter, 16, CUi.gutter, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (package.description(languageCode).isNotEmpty) ...[
+                  Text(package.description(languageCode), style: CText.body),
+                  const SizedBox(height: 20),
+                ],
+
+                // ---------- حجم العربية ----------
+                Text('customer.chooseSize'.tr(), style: CText.section),
+                const SizedBox(height: 10),
+                GridView.count(
+                  crossAxisCount: package.prices.length == 1 ? 1 : 2,
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: package.prices.length == 1 ? 5.5 : 2.7,
+                  children: [
+                    for (final p in package.prices)
+                      _SizeOption(
+                        price: p,
+                        selected: p.size == _size,
+                        onTap: () => setState(() => _size = p.size),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: CUi.card(),
+                  child: Row(
+                    children: [
+                      Text('packageScreen.perWash'.tr(), style: CText.caption),
+                      const Spacer(),
+                      Text(
+                        '${formatPerWash(perWash)} $currency',
+                        style: CText.title,
+                      ),
+                    ],
+                  ),
+                ),
+
+                // ---------- إزاي تستخدمها ----------
+                const SizedBox(height: 24),
+                Text('customer.howItWorks'.tr(), style: CText.section),
+                const SizedBox(height: 12),
+                _Step(
+                  number: 1,
+                  title: 'packageScreen.step1Title'.tr(),
+                  body: 'packageScreen.step1Body'.tr(),
+                ),
+                _Step(
+                  number: 2,
+                  title: 'packageScreen.step2Title'.tr(),
+                  body: 'packageScreen.step2Body'.tr(
+                    namedArgs: {'n': '${package.washesCount}'},
+                  ),
+                ),
+                _Step(
+                  number: 3,
+                  title: 'packageScreen.step3Title'.tr(),
+                  body: 'packageScreen.step3Body'.tr(),
+                  isLast: true,
+                ),
+
+                // ---------- تفاصيل ----------
+                const SizedBox(height: 20),
+                Container(
+                  decoration: CUi.card(),
+                  child: Column(
+                    children: [
+                      _Detail(
+                        icon: Icons.event_available_outlined,
+                        title: 'packageScreen.validity'.tr(),
+                        value: 'customer.validityInfo'.tr(
+                          namedArgs: {'validity': validityLabel(package)},
+                        ),
+                      ),
+                      const Divider(height: 1, color: CUi.line, indent: 46),
+                      _Detail(
+                        icon: Icons.storefront_outlined,
+                        title: 'packageScreen.where'.tr(),
+                        value: package.branchScope == BranchScope.single
+                            ? 'customer.scopeSingle'.tr()
+                            : 'customer.scopeAll'.tr(
+                                namedArgs: {'n': '${wash.branches.length}'},
+                              ),
+                      ),
+                      if (package.requiresPlate) ...[
+                        const Divider(height: 1, color: CUi.line, indent: 46),
+                        _Detail(
+                          icon: Icons.directions_car_outlined,
+                          title: 'packageScreen.oneCar'.tr(),
+                          value: 'customer.requiresPlate'.tr(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+
+                // ---------- المغسلة ----------
+                const SizedBox(height: 24),
+                Text('customer.providedBy'.tr(), style: CText.section),
+                const SizedBox(height: 10),
+                Material(
+                  color: WashUi.card,
+                  shape: CUi.shape(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: _openWash,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          WashLogo(
+                            url: wash.wash.logoUrl,
+                            name: wash.wash.name,
+                            size: 44,
+                            circle: true,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  wash.wash.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: CText.title,
+                                ),
+                                const SizedBox(height: 2),
+                                Row(
+                                  children: [
+                                    OpenPill(isOpen: wash.wash.isOpen),
+                                    if (wash.distanceKm != null) ...[
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        distanceLabel(wash.distanceKm!),
+                                        style: CText.micro,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            languageCode == 'ar'
+                                ? Icons.chevron_left_rounded
+                                : Icons.chevron_right_rounded,
+                            color: WashUi.dim,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// هيدر بألوان المغسلة: المغسلة + عدد الغسلات + الاسم + النوع والصلاحية.
+class _Hero extends StatelessWidget {
+  const _Hero({required this.package, required this.wash});
+
+  final WashPackage package;
+  final NearbyWash wash;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = brandColors(wash.wash.name);
+    final top = MediaQuery.paddingOf(context).top;
+    return Container(
+      padding: EdgeInsets.fromLTRB(CUi.gutter, top + 60, CUi.gutter, 18),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [colors.first.withValues(alpha: 0.55), WashUi.bg],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              WashLogo(
+                url: wash.wash.logoUrl,
+                name: wash.wash.name,
+                size: 22,
+                circle: true,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  wash.wash.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: CText.caption.copyWith(color: Colors.white),
+                ),
+              ),
+              if (wash.distanceKm != null)
+                Text(
+                  distanceLabel(wash.distanceKm!),
+                  style: CText.caption.copyWith(color: Colors.white70),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              WashesBadge(count: package.washesCount, size: 56),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      package.name(context.locale.languageCode),
+                      style: CText.page,
+                    ),
+                    const SizedBox(height: 2),
+                    MetaLine([
+                      'carWash.category.${package.category.name}'.tr(),
+                      validityLabel(package),
+                    ], style: CText.caption.copyWith(color: Colors.white70)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SizeOption extends StatelessWidget {
+  const _SizeOption({
+    required this.price,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final SizePrice price;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? WashUi.neon.withValues(alpha: 0.08) : WashUi.card,
+      shape: CUi.shape(r: 12, border: selected ? WashUi.neon : CUi.line),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      price.size.labelKey.tr(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: CText.caption.copyWith(
+                        color: selected ? Colors.white : CUi.textSoft,
+                      ),
+                    ),
+                    Text(
+                      '${formatPrice(price.price)} ${'carWash.currency'.tr()}',
+                      style: TextStyle(
+                        color: selected ? WashUi.neon : Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_off_rounded,
+                color: selected ? WashUi.neon : WashUi.dim,
+                size: 18,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Step extends StatelessWidget {
+  const _Step({
+    required this.number,
+    required this.title,
+    required this.body,
+    this.isLast = false,
+  });
+
+  final int number;
+  final String title;
+  final String body;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Column(
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: WashUi.neon, width: 1.5),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '$number',
+                  style: const TextStyle(
+                    color: WashUi.neon,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (!isLast)
+                Expanded(child: Container(width: 1, color: CUi.line)),
+            ],
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 0 : 16, top: 1),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: CText.title.copyWith(fontSize: 13.5)),
+                  Text(body, style: CText.caption.copyWith(height: 1.5)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Detail extends StatelessWidget {
+  const _Detail({required this.icon, required this.title, required this.value});
+
+  final IconData icon;
+  final String title;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: WashUi.neon, size: 20),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: CText.title.copyWith(fontSize: 13.5)),
+                Text(value, style: CText.caption.copyWith(height: 1.5)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BuyBar extends StatelessWidget {
+  const _BuyBar({
+    required this.price,
+    required this.sizeLabel,
+    required this.onBuy,
+  });
+
+  final double price;
+  final String sizeLabel;
+  final VoidCallback onBuy;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: WashUi.bg,
+        border: Border(top: BorderSide(color: CUi.line)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(CUi.gutter, 10, CUi.gutter, 10),
+          child: Row(
+            children: [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(sizeLabel, style: CText.micro),
+                  Text(
+                    '${formatPrice(price)} ${'carWash.currency'.tr()}',
+                    style: CText.price.copyWith(fontSize: 18),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: ElevatedButton(
+                  style: CUi.primary(),
+                  onPressed: onBuy,
+                  child: Text('customer.buy'.tr()),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

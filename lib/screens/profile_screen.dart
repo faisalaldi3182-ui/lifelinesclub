@@ -3,6 +3,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'quotation_history_screen.dart';
 import 'edit_business_profile_screen.dart';
+import 'my_wash/my_car_wash_screen.dart';
+import 'my_wash/scan_card_screen.dart';
 import 'agents_screen.dart';
 import 'wallet_screen.dart';
 import 'static_info_screen.dart';
@@ -52,6 +54,9 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  /// عميل مغاسل (B2C): لا محفظة ولا طلبات جملة ولا موزعين — دي للمغاسل.
+  bool get _isCustomer => widget.userRole == 'customer';
+
   // ==========================================
   // ألوان التصميم المطابقة (Dark Neon)
   // ==========================================
@@ -283,33 +288,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 14),
 
               // ==========================================
-              // الرصيد المالي ونقاط الولاء
+              // الرصيد المالي ونقاط الولاء (للمغاسل — مشتريات الجملة)
               // ==========================================
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildBalanceTile(
-                      icon: Icons.account_balance_wallet_rounded,
-                      label: 'profile.walletBalanceLabel'.tr(),
-                      value: 'profile.walletBalanceValue'.tr(
-                        namedArgs: {
-                          'amount': widget.walletBalance.toStringAsFixed(2),
-                        },
+              if (!_isCustomer)
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildBalanceTile(
+                        icon: Icons.account_balance_wallet_rounded,
+                        label: 'profile.walletBalanceLabel'.tr(),
+                        value: 'profile.walletBalanceValue'.tr(
+                          namedArgs: {
+                            'amount': widget.walletBalance.toStringAsFixed(2),
+                          },
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildBalanceTile(
-                      icon: Icons.stars_rounded,
-                      label: 'profile.loyaltyPointsLabel'.tr(),
-                      value: 'profile.loyaltyPointsValue'.tr(
-                        namedArgs: {'points': '${widget.loyaltyPoints}'},
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildBalanceTile(
+                        icon: Icons.stars_rounded,
+                        label: 'profile.loyaltyPointsLabel'.tr(),
+                        value: 'profile.loyaltyPointsValue'.tr(
+                          namedArgs: {'points': '${widget.loyaltyPoints}'},
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
               const SizedBox(height: 32),
 
               // ==========================================
@@ -336,47 +342,67 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                 ),
+                _buildProfileOption(
+                  Icons.qr_code_scanner_rounded,
+                  'scanCard.title'.tr(),
+                  'scanCard.menuSubtitle'.tr(),
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ScanCardScreen()),
+                  ),
+                ),
+                _buildProfileOption(
+                  Icons.local_car_wash_rounded,
+                  'profile.myWashTitle'.tr(),
+                  'profile.myWashSubtitle'.tr(),
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const MyCarWashScreen()),
+                  ),
+                ),
                 const SizedBox(height: 28),
               ],
 
               // ==========================================
-              // المشتريات والطلبات
+              // المشتريات والطلبات (للمغاسل — طلبات الجملة والمحفظة)
               // ==========================================
-              Text(
-                'profile.purchasesOrders'.tr(),
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+              if (!_isCustomer) ...[
+                Text(
+                  'profile.purchasesOrders'.tr(),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              _buildProfileOption(
-                Icons.receipt_long_rounded,
-                'profile.orderHistoryTitle'.tr(),
-                'profile.orderHistorySubtitle'.tr(),
-                () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => QuotationHistoryScreen(
-                      userName: widget.userName,
-                      userPhone: widget.userPhone.isEmpty
-                          ? 'profile.customerNumberPlaceholder'.tr()
-                          : widget.userPhone,
+                const SizedBox(height: 14),
+                _buildProfileOption(
+                  Icons.receipt_long_rounded,
+                  'profile.orderHistoryTitle'.tr(),
+                  'profile.orderHistorySubtitle'.tr(),
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => QuotationHistoryScreen(
+                        userName: widget.userName,
+                        userPhone: widget.userPhone.isEmpty
+                            ? 'profile.customerNumberPlaceholder'.tr()
+                            : widget.userPhone,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              // المدخل الوحيد للمحفظة بعد إخفاء كارت الرصيد من الرئيسية
-              _buildProfileOption(
-                Icons.account_balance_wallet,
-                'profile.walletTitle'.tr(),
-                'profile.walletSubtitle'.tr(),
-                () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const WalletScreen()),
+                // المدخل الوحيد للمحفظة بعد إخفاء كارت الرصيد من الرئيسية
+                _buildProfileOption(
+                  Icons.account_balance_wallet,
+                  'profile.walletTitle'.tr(),
+                  'profile.walletSubtitle'.tr(),
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const WalletScreen()),
+                  ),
                 ),
-              ),
+              ],
             ],
             const SizedBox(height: 28),
 
@@ -392,15 +418,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            _buildProfileOption(
-              Icons.storefront_rounded,
-              'profile.ourAgents'.tr(),
-              'profile.ourAgentsSubtitle'.tr(),
-              () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const AgentsScreen()),
+            if (!_isCustomer)
+              _buildProfileOption(
+                Icons.storefront_rounded,
+                'profile.ourAgents'.tr(),
+                'profile.ourAgentsSubtitle'.tr(),
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AgentsScreen()),
+                ),
               ),
-            ),
             _buildProfileOption(
               Icons.support_agent_rounded,
               'profile.contactSupport'.tr(),

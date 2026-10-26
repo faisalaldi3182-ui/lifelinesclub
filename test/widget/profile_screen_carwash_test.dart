@@ -7,7 +7,9 @@ import 'test_localization_helper.dart';
 void main() {
   setUpAll(initializeLocalizationForTests);
 
-  testWidgets('renders car_wash role with the car-wash management section', (tester) async {
+  testWidgets('renders car_wash role with the car-wash management section', (
+    tester,
+  ) async {
     await pumpLocalized(
       tester,
       ProfileScreen(

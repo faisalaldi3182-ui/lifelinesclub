@@ -14,15 +14,26 @@ void main() {
     await initializeLocalizationForTests();
   });
 
-  testWidgets('registration has no account-type choice (business accounts only)', (tester) async {
+  testWidgets('registration asks car wash owner or customer, no default', (
+    tester,
+  ) async {
     await pumpLocalized(
       tester,
       const CompleteProfileScreen(),
       locale: const Locale('ar', 'SA'),
     );
 
+    expect(find.text('صاحب مغسلة'), findsOneWidget);
+    expect(find.text('عميل — عاوز أغسل عربيتي'), findsOneWidget);
+    // No type picked yet → generic name label
+    expect(find.text('الاسم'), findsOneWidget);
+
+    await tester.tap(find.text('صاحب مغسلة'));
+    await tester.pump();
     expect(find.text('اسم المغسلة أو المنشأة'), findsOneWidget);
-    expect(find.byType(RadioListTile<String>), findsNothing);
-    expect(find.textContaining('عميل'), findsNothing);
+
+    await tester.tap(find.text('عميل — عاوز أغسل عربيتي'));
+    await tester.pump();
+    expect(find.text('الاسم بالكامل'), findsOneWidget);
   });
 }

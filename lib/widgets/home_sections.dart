@@ -1,9 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 
 import '../models/course_video.dart';
+import 'course_video_player.dart';
 import 'loyalty_title_badge.dart';
 import 'load_error_view.dart';
 
@@ -253,8 +253,7 @@ class _HomeAcademyVideosStripState extends State<HomeAcademyVideosStrip> {
   }
 
   Widget _buildVideoCard(CourseVideo video, String languageCode) {
-    final String videoId =
-        YoutubePlayerController.convertUrlToId(video.videoUrl) ?? '';
+    final String? thumbnailUrl = courseThumbnailUrl(video);
 
     return SizedBox(
       width: 200,
@@ -277,16 +276,14 @@ class _HomeAcademyVideosStripState extends State<HomeAcademyVideosStrip> {
                     height: 110,
                     width: double.infinity,
                     color: Colors.black,
-                    child: videoId.isEmpty
+                    child: thumbnailUrl == null
                         ? Icon(
                             Icons.video_library_rounded,
                             color: widget.mutedColor,
                             size: 36,
                           )
                         : Image.network(
-                            YoutubePlayerController.getThumbnail(
-                              videoId: videoId,
-                            ),
+                            thumbnailUrl,
                             fit: BoxFit.cover,
                             errorBuilder: (context, error, stackTrace) => Icon(
                               Icons.video_library_rounded,

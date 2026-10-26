@@ -8,7 +8,9 @@ import 'test_localization_helper.dart';
 void main() {
   setUpAll(initializeLocalizationForTests);
 
-  testWidgets('full and compact error views show the retry message in Arabic', (tester) async {
+  testWidgets('full and compact error views show the retry message in Arabic', (
+    tester,
+  ) async {
     await pumpLocalized(
       tester,
       const Scaffold(
@@ -24,7 +26,10 @@ void main() {
 
     expect(find.text('حدث خطأ، حاول مجدداً'), findsNWidgets(2));
     // Only the full view carries the connection hint.
-    expect(find.text('تأكد من اتصالك بالإنترنت ثم حاول مرة أخرى.'), findsOneWidget);
+    expect(
+      find.text('تأكد من اتصالك بالإنترنت ثم حاول مرة أخرى.'),
+      findsOneWidget,
+    );
     expect(find.byIcon(Icons.cloud_off_rounded), findsNWidgets(2));
   });
 }

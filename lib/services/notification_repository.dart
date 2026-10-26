@@ -36,9 +36,8 @@ class NotificationRepository {
   CollectionReference<Map<String, dynamic>> get _states =>
       _userDoc.collection('notification_states');
 
-  Query<Map<String, dynamic>> _personalQuery() => _userDoc
-      .collection('notifications')
-      .orderBy('sent_at', descending: true);
+  Query<Map<String, dynamic>> _personalQuery() =>
+      _userDoc.collection('notifications').orderBy('sent_at', descending: true);
 
   // الفلترة على sent_at تتم في الاستعلام نفسه (لا في الذاكرة)، ونفس الفهرس
   // المركّب (audience + sent_at) يغطيها لأن المقارنة والترتيب على نفس الحقل.
@@ -101,7 +100,9 @@ class NotificationRepository {
           },
           // الإشعارات الشخصية إضافة — فشلها لا يُخفي الخلاصة الجماعية.
           onError: (Object error) {
-            debugPrint('❌ [NotificationRepository] Personal stream error: $error');
+            debugPrint(
+              '❌ [NotificationRepository] Personal stream error: $error',
+            );
             personalDocs ??= const [];
             emit();
           },
@@ -113,7 +114,9 @@ class NotificationRepository {
           },
           // تعذّر قراءة الحالة لا يجب أن يُخفي الإشعارات نفسها — تُعرض كغير مقروءة.
           onError: (Object error) {
-            debugPrint('❌ [NotificationRepository] States stream error: $error');
+            debugPrint(
+              '❌ [NotificationRepository] States stream error: $error',
+            );
             states ??= const {};
             emit();
           },
@@ -128,8 +131,9 @@ class NotificationRepository {
     return controller.stream;
   }
 
-  Stream<int> watchUnreadCount() => watchFeed()
-      .map((notifications) => notifications.where((n) => !n.isRead).length);
+  Stream<int> watchUnreadCount() => watchFeed().map(
+    (notifications) => notifications.where((n) => !n.isRead).length,
+  );
 
   Future<void> markAsRead(String notificationId) =>
       _setState(notificationId, {'is_read': true});
@@ -137,8 +141,11 @@ class NotificationRepository {
   Future<void> markAllAsRead(Iterable<String> notificationIds) async {
     final WriteBatch batch = _firestore.batch();
     for (final id in notificationIds) {
-      batch.set(_states.doc(id), _withTimestamp({'is_read': true}),
-          SetOptions(merge: true));
+      batch.set(
+        _states.doc(id),
+        _withTimestamp({'is_read': true}),
+        SetOptions(merge: true),
+      );
     }
     await batch.commit();
   }
@@ -155,8 +162,10 @@ class NotificationRepository {
           .doc(notificationId)
           .set(_withTimestamp(fields), SetOptions(merge: true));
 
-  Map<String, Object> _withTimestamp(Map<String, Object> fields) =>
-      {...fields, 'updated_at': FieldValue.serverTimestamp()};
+  Map<String, Object> _withTimestamp(Map<String, Object> fields) => {
+    ...fields,
+    'updated_at': FieldValue.serverTimestamp(),
+  };
 
   // 'pending' لم يُرسَل بعد، و'active' مجرد قالب حملة متكررة —
   // كلاهما ليس رسالة فعلية وصلت لهذا المستخدم.

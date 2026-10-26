@@ -8,21 +8,24 @@ import 'test_localization_helper.dart';
 void main() {
   setUpAll(initializeLocalizationForTests);
 
-  testWidgets('customers get no QR scanner button (coupon redemption is car-wash only)', (tester) async {
-    await pumpLocalized(
-      tester,
-      const Scaffold(
-        body: HomeGreetingHeader(
-          userName: 'Sara',
-          completedOrders: 0,
-          accentColor: Color(0xFFCFF700),
-          mutedColor: Colors.grey,
-          // No onScanTap: what HomeScreen passes for the customer role.
+  testWidgets(
+    'customers get no QR scanner button (coupon redemption is car-wash only)',
+    (tester) async {
+      await pumpLocalized(
+        tester,
+        const Scaffold(
+          body: HomeGreetingHeader(
+            userName: 'Sara',
+            completedOrders: 0,
+            accentColor: Color(0xFFCFF700),
+            mutedColor: Colors.grey,
+            // No onScanTap: what HomeScreen passes for the customer role.
+          ),
         ),
-      ),
-    );
+      );
 
-    expect(find.text('Sara'), findsOneWidget);
-    expect(find.byIcon(Icons.qr_code_scanner), findsNothing);
-  });
+      expect(find.text('Sara'), findsOneWidget);
+      expect(find.byIcon(Icons.qr_code_scanner), findsNothing);
+    },
+  );
 }

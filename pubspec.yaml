@@ -2,7 +2,7 @@ name: lifeliensclub
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 1.0.0+18
+version: 1.0.0+19
 
 environment:
   sdk: ^3.12.2
@@ -36,6 +36,8 @@ dependencies:
   flutter_map: ^8.3.1
   latlong2: ^0.10.1
   cloud_functions: ^6.3.6
+  video_player: ^2.14.1
+  chewie: ^1.17.2
 
 dev_dependencies:
   flutter_test:
@@ -55,6 +57,17 @@ flutter:
     - assets/
     - assets/translations/
     - assets/images/
+
+  fonts:
+    - family: IBMPlexSansArabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700
 dependency_overrides:
   intl: ^0.20.2
   xml: ^7.0.1

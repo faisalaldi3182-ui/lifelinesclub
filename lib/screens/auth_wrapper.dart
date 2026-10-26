@@ -16,7 +16,9 @@ class AuthWrapper extends StatelessWidget {
         // تعذّر تحديد حالة الدخول: شاشة الدخول هي الوجهة الآمنة — منها يعيد
         // المستخدم المحاولة (أو يتصفّح كزائر) بدل شاشة خطأ بلا مخرج.
         if (snapshot.hasError) {
-          debugPrint('❌ [AuthWrapper] authStateChanges error: ${snapshot.error}');
+          debugPrint(
+            '❌ [AuthWrapper] authStateChanges error: ${snapshot.error}',
+          );
           return const LoginScreen();
         }
 

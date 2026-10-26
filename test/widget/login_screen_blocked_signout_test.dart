@@ -13,24 +13,27 @@ void main() {
     await initializeLocalizationForTests();
   });
 
-  testWidgets('blocked customer choosing log out is signed out and nothing is deleted', (tester) async {
-    var deleteCalls = 0;
-    var signOutCalls = 0;
+  testWidgets(
+    'blocked customer choosing log out is signed out and nothing is deleted',
+    (tester) async {
+      var deleteCalls = 0;
+      var signOutCalls = 0;
 
-    await pumpLocalized(
-      tester,
-      LoginScreen(
-        showBusinessOnlyNotice: true,
-        deleteAccount: () async => deleteCalls++,
-        signOutBlockedAccount: () async => signOutCalls++,
-      ),
-    );
+      await pumpLocalized(
+        tester,
+        LoginScreen(
+          showBusinessOnlyNotice: true,
+          deleteAccount: () async => deleteCalls++,
+          signOutBlockedAccount: () async => signOutCalls++,
+        ),
+      );
 
-    await tester.tap(find.text('Log out'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Log out'));
+      await tester.pumpAndSettle();
 
-    expect(signOutCalls, 1);
-    expect(deleteCalls, 0);
-    expect(find.textContaining('car wash owners only'), findsNothing);
-  });
+      expect(signOutCalls, 1);
+      expect(deleteCalls, 0);
+      expect(find.textContaining('car wash owners only'), findsNothing);
+    },
+  );
 }

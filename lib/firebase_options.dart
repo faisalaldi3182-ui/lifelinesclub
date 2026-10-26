@@ -62,8 +62,10 @@ class DefaultFirebaseOptions {
     messagingSenderId: '921958287997',
     projectId: 'lifelinesclub',
     storageBucket: 'lifelinesclub.firebasestorage.app',
-    androidClientId: '921958287997-f9k24bum12jrtsr7c9vgli39jjun3kvg.apps.googleusercontent.com',
-    iosClientId: '921958287997-o65q0uukda1btajsdrqggsno2aoaj10q.apps.googleusercontent.com',
+    androidClientId:
+        '921958287997-f9k24bum12jrtsr7c9vgli39jjun3kvg.apps.googleusercontent.com',
+    iosClientId:
+        '921958287997-o65q0uukda1btajsdrqggsno2aoaj10q.apps.googleusercontent.com',
     iosBundleId: 'com.lifelinesclub.app',
   );
   static const FirebaseOptions macos = FirebaseOptions(

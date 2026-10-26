@@ -303,6 +303,8 @@ class _HistoryItem extends StatelessWidget {
                         Text(when, style: CText.title.copyWith(fontSize: 13)),
                         Text(
                           [
+                            if (redemption.washName.isNotEmpty)
+                              redemption.washName,
                             if (redemption.branchName.isNotEmpty)
                               redemption.branchName,
                             if (redemption.simulated)

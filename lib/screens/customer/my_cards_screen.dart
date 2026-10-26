@@ -6,6 +6,7 @@ import '../../models/wash_card.dart';
 import '../../services/wash_card_service.dart';
 import '../../widgets/guest_gate.dart';
 import '../my_wash/wash_ui.dart';
+import 'coupon_sheet.dart';
 import 'customer_ui.dart';
 import 'wallet_card.dart';
 import 'wash_card_screen.dart';
@@ -40,6 +41,20 @@ class _MyCardsScreenState extends State<MyCardsScreen> {
       builder: (_) => WashCardScreen(cardId: card.id, service: widget.service),
     ),
   );
+
+  /// كود عرض من مسوق ← كارت لايف لاينز جديد، ونفتحه على طول.
+  Future<void> _activateCoupon() async {
+    final cardId = await showActivateCouponSheet(
+      context,
+      service: widget.service,
+    );
+    if (cardId == null || !mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => WashCardScreen(cardId: cardId, service: widget.service),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +107,20 @@ class _MyCardsScreenState extends State<MyCardsScreen> {
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(CUi.gutter, 14, CUi.gutter, 0),
           sliver: SliverToBoxAdapter(
-            child: Text('cards.title'.tr(), style: CText.page),
+            child: Row(
+              children: [
+                Expanded(child: Text('cards.title'.tr(), style: CText.page)),
+                TextButton.icon(
+                  onPressed: _activateCoupon,
+                  style: TextButton.styleFrom(foregroundColor: WashUi.neon),
+                  icon: const Icon(
+                    Icons.confirmation_number_outlined,
+                    size: 18,
+                  ),
+                  label: Text('coupon.haveCode'.tr(), style: CText.link),
+                ),
+              ],
+            ),
           ),
         ),
         if (list.isEmpty)

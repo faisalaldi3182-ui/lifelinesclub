@@ -24,6 +24,10 @@ class ScannedCard {
     required this.status,
     required this.shortCode,
     this.isTest = false,
+    this.isPlatform = false,
+    this.washValue = 0,
+    this.maxPerWash = 0,
+    this.usedHere = 0,
   });
 
   final String id;
@@ -47,6 +51,16 @@ class ScannedCard {
   /// كارت من البوابة التجريبية (مش مدفوع فعلاً).
   final bool isTest;
 
+  /// كارت عرض "لايف لاينز" (يشتغل في كل المغاسل).
+  final bool isPlatform;
+
+  /// اللي بيتضاف لمحفظة المغسلة مع كل غسلة من كارت لايف لاينز.
+  final double washValue;
+
+  /// الحد في كل مغسلة، وعدد اللي اتغسل منه هنا قبل كده.
+  final int maxPerWash;
+  final int usedHere;
+
   bool get canRedeem => status == 'active';
 
   factory ScannedCard.fromMap(Map<String, dynamic> m) => ScannedCard(
@@ -68,6 +82,10 @@ class ScannedCard {
     status: '${m['status'] ?? 'active'}',
     shortCode: '${m['shortCode'] ?? ''}',
     isTest: m['isTest'] == true,
+    isPlatform: m['isPlatform'] == true,
+    washValue: (m['washValue'] as num?)?.toDouble() ?? 0,
+    maxPerWash: (m['maxPerWash'] as num?)?.toInt() ?? 0,
+    usedHere: (m['usedHere'] as num?)?.toInt() ?? 0,
   );
 }
 
@@ -97,6 +115,15 @@ class WashCardService {
 
   final FirebaseFirestore _db;
   final FirebaseFunctions _functions;
+
+  /// العميل يفعّل كود عرض من مسوق ← رقم كارت لايف لاينز الجديد. يرمي
+  /// [FirebaseFunctionsException] برسالة جاهزة للعرض لو الكود مرفوض.
+  Future<String> activateCoupon(String code) async {
+    final result = await _functions
+        .httpsCallable('activateWashCoupon')
+        .call<Object?>({'code': code.trim()});
+    return '${Map<String, dynamic>.from(result.data as Map)['cardId']}';
+  }
 
   /// كروت العميل: الشغالة أولاً، ثم الأحدث.
   Stream<List<WashCard>> watchMyCards(String uid) => _db
@@ -162,10 +189,9 @@ class WashCardService {
 
   /// "محاكاة غسلة" على كارت تجريبي — نفس تسجيل المغسلة بالظبط على السيرفر.
   Future<RedeemResult> simulateWash(String cardId) async {
-    final result = await _functions.httpsCallable('simulateTestWash').call<Object?>({
-      'cardId': cardId,
-      'requestId': newRequestId(),
-    });
+    final result = await _functions
+        .httpsCallable('simulateTestWash')
+        .call<Object?>({'cardId': cardId, 'requestId': newRequestId()});
     final data = Map<String, dynamic>.from(result.data as Map);
     return RedeemResult(
       remaining: (data['remaining'] as num).toInt(),

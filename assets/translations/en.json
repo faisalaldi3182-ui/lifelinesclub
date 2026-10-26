@@ -720,7 +720,10 @@
     "doneTitle": "Wash recorded ✅",
     "doneRemaining": "{n} of {total} washes left",
     "doneLast": "That was the card's last wash",
-    "notified": "The customer got a notification with the washes left."
+    "notified": "The customer got a notification with the washes left.",
+    "platformCard": "Lifelines promo card — valid at every car wash",
+    "platformCredit": "Recording this wash adds {amount} SAR to your wash's wallet.",
+    "platformLimit": "Used here {used} of {max}."
   },
   "checkout": {
     "title": "Confirm purchase",
@@ -815,7 +818,9 @@
     "cardInactive": "This card isn't active",
     "testNote": "This is a test card (paid through the test payment gateway). Try deducting a wash yourself with the button below and watch the counter drop and the notification arrive.",
     "simulate": "Simulate a wash (test)",
-    "simulatedTag": "Test wash"
+    "simulatedTag": "Test wash",
+    "allWashes": "All car washes",
+    "perWashLimit": "{n} per car wash"
   },
   "packageScreen": {
     "total": "Package total",
@@ -829,5 +834,16 @@
     "validity": "Validity",
     "where": "Where to use it",
     "oneCar": "For one car"
+  },
+  "coupon": {
+    "haveCode": "Promo code",
+    "title": "Have a promo code?",
+    "subtitle": "Type the code you got or scan the QR on the card.",
+    "codeLabel": "Promo code",
+    "scan": "Scan the code with the camera",
+    "scanTitle": "Scan promo code",
+    "activate": "Activate",
+    "enterCode": "Enter the code first.",
+    "error": "Couldn't activate the code, please try again."
   }
 }

@@ -301,6 +301,51 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
               ),
             ),
           ),
+        // كارت عرض لايف لاينز: يشتغل في كل المغاسل، والمنصة بتعوّض المغسلة
+        if (card.isPlatform)
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: WashUi.neon.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: WashUi.neon.withValues(alpha: 0.4)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'scanCard.platformCard'.tr(),
+                  style: const TextStyle(
+                    color: WashUi.neon,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  [
+                    if (card.washValue > 0)
+                      'scanCard.platformCredit'.tr(
+                        namedArgs: {
+                          'amount':
+                              card.washValue == card.washValue.roundToDouble()
+                              ? '${card.washValue.toInt()}'
+                              : card.washValue.toStringAsFixed(2),
+                        },
+                      ),
+                    if (card.maxPerWash > 0)
+                      'scanCard.platformLimit'.tr(
+                        namedArgs: {
+                          'used': '${card.usedHere}',
+                          'max': '${card.maxPerWash}',
+                        },
+                      ),
+                  ].join('\n'),
+                  style: const TextStyle(color: Colors.white70, height: 1.5),
+                ),
+              ],
+            ),
+          ),
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(

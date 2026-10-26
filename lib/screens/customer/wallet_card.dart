@@ -93,7 +93,10 @@ class WalletCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = card.statusAt(DateTime.now());
     final active = status == WashCardStatus.active;
-    final colors = brandColors(card.washName);
+    // كارت لايف لاينز بلون التطبيق، والباقي بلون المغسلة
+    final colors = card.isPlatform
+        ? const [Color(0xFF55650A), Color(0xFF1E2410)]
+        : brandColors(card.washName);
     final languageCode = context.locale.languageCode;
 
     final content = Container(
@@ -129,12 +132,15 @@ class WalletCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    WashLogo(
-                      url: card.washLogoUrl,
-                      name: card.washName,
-                      size: 28,
-                      circle: true,
-                    ),
+                    if (card.isPlatform)
+                      const PlatformBadge(size: 28)
+                    else
+                      WashLogo(
+                        url: card.washLogoUrl,
+                        name: card.washName,
+                        size: 28,
+                        circle: true,
+                      ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -187,7 +193,15 @@ class WalletCard extends StatelessWidget {
                             ),
                           _Meta(
                             icon: Icons.store_mall_directory_rounded,
-                            text: card.branchName ?? 'cards.allBranches'.tr(),
+                            text: card.isPlatform
+                                ? [
+                                    'washWallet.allWashes'.tr(),
+                                    if (card.maxPerWash > 0)
+                                      'washWallet.perWashLimit'.tr(
+                                        namedArgs: {'n': '${card.maxPerWash}'},
+                                      ),
+                                  ].join(' • ')
+                                : card.branchName ?? 'cards.allBranches'.tr(),
                           ),
                         ],
                       ),
@@ -306,6 +320,31 @@ class SoftNote extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// شعار كروت "لايف لاينز" (كروت العروض اللي بتشتغل في كل المغاسل).
+class PlatformBadge extends StatelessWidget {
+  const PlatformBadge({super.key, this.size = 28});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: const BoxDecoration(
+        color: WashUi.neon,
+        shape: BoxShape.circle,
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.all_inclusive_rounded,
+        color: Colors.black,
+        size: size * 0.6,
       ),
     );
   }

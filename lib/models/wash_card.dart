@@ -31,6 +31,8 @@ class WashCard {
     required this.shortCode,
     this.isTest = false,
     this.source = 'purchase',
+    this.isPlatform = false,
+    this.maxPerWash = 0,
   });
 
   final String id;
@@ -54,12 +56,18 @@ class WashCard {
   /// من البوابة التجريبية — مش مدفوع فعلاً.
   final bool isTest;
 
-  /// purchase | admin_grant
+  /// purchase | admin_grant | coupon
   final String source;
+
+  /// كارت "لايف لاينز" من كوبون حملة — يشتغل في أي مغسلة في التطبيق.
+  final bool isPlatform;
+
+  /// أقصى عدد غسلات في نفس المغسلة (كروت لايف لاينز) — 0 = من غير حد.
+  final int maxPerWash;
 
   /// زرار "محاكاة غسلة" يظهر بس على الكروت التجريبية والممنوحة للتجربة
   /// (السيرفر بيرفض أي كارت تاني).
-  bool get canSimulate => isTest || source == 'admin_grant';
+  bool get canSimulate => !isPlatform && (isTest || source == 'admin_grant');
 
   String packageName(String languageCode) =>
       languageCode == 'en' && packageNameEn.trim().isNotEmpty
@@ -108,6 +116,8 @@ class WashCard {
       shortCode: (d['short_code'] ?? '').toString(),
       isTest: d['is_test'] == true,
       source: (d['source'] ?? 'purchase').toString(),
+      isPlatform: d['scope'] == 'platform',
+      maxPerWash: count(d['max_per_wash']),
     );
   }
 }
@@ -119,10 +129,14 @@ class WashRedemption {
     required this.branchName,
     required this.remainingAfter,
     this.simulated = false,
+    this.washName = '',
   });
 
   final DateTime? at;
   final String branchName;
+
+  /// المغسلة اللي غسلت (بيتسجّل لكروت لايف لاينز اللي بتشتغل في كل المغاسل).
+  final String washName;
   final int remainingAfter;
 
   /// اتسجّلت بزرار "محاكاة غسلة" على كارت تجريبي.
@@ -140,6 +154,7 @@ class WashRedemption {
           ? (d['remaining_after'] as num).toInt()
           : 0,
       simulated: d['simulated'] == true,
+      washName: (d['wash_name'] ?? '').toString(),
     );
   }
 }

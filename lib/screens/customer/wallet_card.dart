@@ -153,7 +153,6 @@ class WalletCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (card.isTest) const _Tag(textKey: 'washWallet.test'),
                     if (!active) ...[
                       const SizedBox(width: 6),
                       _Tag(textKey: _statusKey(status)),

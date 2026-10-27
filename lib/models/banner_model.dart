@@ -5,7 +5,15 @@
 /// يفتح [BannerModel.externalLink].
 ///
 /// [leadForm]: يفتح فورم اشتراك (الاسم/الجوال/الإيميل) يتابعه صاحب الإعلان.
-enum BannerActionType { product, external, leadForm, odooSignup, marketing }
+/// [none]: صورة بس — الضغط عليها ما بيعملش حاجة.
+enum BannerActionType {
+  product,
+  external,
+  leadForm,
+  odooSignup,
+  marketing,
+  none,
+}
 
 BannerActionType _parseActionType(Object? value) {
   switch (value?.toString()) {
@@ -17,6 +25,8 @@ BannerActionType _parseActionType(Object? value) {
       return BannerActionType.leadForm;
     case 'odoo_signup':
       return BannerActionType.odooSignup;
+    case 'none':
+      return BannerActionType.none;
     default:
       return BannerActionType.marketing;
   }
@@ -77,6 +87,7 @@ class BannerModel {
     required this.discountTextEn,
     required this.placement,
     this.leadPartnerName = '',
+    this.imageOnly = false,
   });
 
   final String id;
@@ -108,6 +119,10 @@ class BannerModel {
   final String? discountTextAr;
   final String? discountTextEn;
 
+  /// بانر صورة بس: الكتابة جوه التصميم نفسه، فما يتحطش فوقه عنوان ولا
+  /// شارة ولا زرار — الصورة كاملة، والضغط عليها بيعمل نفس الإجراء.
+  final bool imageOnly;
+
   factory BannerModel.fromFirestore(String id, Map<String, dynamic> data) {
     final String? rawTargetProductId = data['target_product_id']?.toString();
     final String? rawExternalLink = data['external_link']?.toString();
@@ -125,6 +140,7 @@ class BannerModel {
       subtitleAr: (data['subtitle_ar'] ?? '').toString(),
       subtitleEn: (data['subtitle_en'] ?? '').toString(),
       imageUrl: (data['image_url'] ?? '').toString(),
+      imageOnly: data['image_only'] == true,
       isActive: data['is_active'] == true,
       targetProductId:
           (rawTargetProductId == null || rawTargetProductId.isEmpty)

@@ -33,6 +33,8 @@ class WashCard {
     this.source = 'purchase',
     this.isPlatform = false,
     this.maxPerWash = 0,
+    this.customerName = '',
+    this.customerPhone = '',
   });
 
   final String id;
@@ -65,9 +67,9 @@ class WashCard {
   /// أقصى عدد غسلات في نفس المغسلة (كروت لايف لاينز) — 0 = من غير حد.
   final int maxPerWash;
 
-  /// زرار "محاكاة غسلة" يظهر بس على الكروت التجريبية والممنوحة للتجربة
-  /// (السيرفر بيرفض أي كارت تاني).
-  bool get canSimulate => !isPlatform && (isTest || source == 'admin_grant');
+  /// صاحب الكارت — بيظهر للمغسلة في "عملائي".
+  final String customerName;
+  final String customerPhone;
 
   String packageName(String languageCode) =>
       languageCode == 'en' && packageNameEn.trim().isNotEmpty
@@ -118,6 +120,8 @@ class WashCard {
       source: (d['source'] ?? 'purchase').toString(),
       isPlatform: d['scope'] == 'platform',
       maxPerWash: count(d['max_per_wash']),
+      customerName: (d['customer_name'] ?? '').toString(),
+      customerPhone: (d['customer_phone'] ?? '').toString(),
     );
   }
 }
@@ -130,6 +134,11 @@ class WashRedemption {
     required this.remainingAfter,
     this.simulated = false,
     this.washName = '',
+    this.cardId = '',
+    this.isCoupon = false,
+    this.washValue = 0,
+    this.couponCode,
+    this.isTest = false,
   });
 
   final DateTime? at;
@@ -137,6 +146,15 @@ class WashRedemption {
 
   /// المغسلة اللي غسلت (بيتسجّل لكروت لايف لاينز اللي بتشتغل في كل المغاسل).
   final String washName;
+
+  /// الكارت اللي اتخصم منه (مستند الأب).
+  final String cardId;
+
+  /// غسلة من كارت عرض لايف لاينز — المغسلة اتضاف لها [washValue] في محفظتها.
+  final bool isCoupon;
+  final double washValue;
+  final String? couponCode;
+  final bool isTest;
   final int remainingAfter;
 
   /// اتسجّلت بزرار "محاكاة غسلة" على كارت تجريبي.
@@ -155,6 +173,13 @@ class WashRedemption {
           : 0,
       simulated: d['simulated'] == true,
       washName: (d['wash_name'] ?? '').toString(),
+      cardId: doc.reference.parent.parent?.id ?? '',
+      isCoupon: d['source'] == 'coupon',
+      washValue: d['wash_value'] is num
+          ? (d['wash_value'] as num).toDouble()
+          : 0,
+      couponCode: d['coupon_code']?.toString(),
+      isTest: d['is_test'] == true,
     );
   }
 }

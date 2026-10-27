@@ -723,7 +723,11 @@
     "notified": "العميل وصله إشعار بعدد الغسلات الباقية.",
     "platformCard": "كارت عرض لايف لاينز — يشتغل في كل المغاسل",
     "platformCredit": "مع تسجيل الغسلة هيتضاف {amount} ر.س لمحفظة مغسلتك.",
-    "platformLimit": "استخدمه عندك {used} من {max}."
+    "platformLimit": "استخدمه عندك {used} من {max}.",
+    "repeatTitle": "الكارت ده اتخصم منه من شوية",
+    "repeatCancel": "إلغاء — ما تخصمش",
+    "repeatConfirm": "أيوه، غسلة جديدة",
+    "recentWarning": "الكارت ده اتسجلت عليه غسلة في مغسلتك من {n} دقيقة. اتأكد إنها مش نفس الغسلة قبل ما تخصم."
   },
   "checkout": {
     "title": "تأكيد الشراء",
@@ -845,5 +849,25 @@
     "activate": "تفعيل",
     "enterCode": "اكتب الكود الأول.",
     "error": "تعذّر تفعيل الكود، حاول مرة أخرى."
+  },
+  "washCustomers": {
+    "title": "عملائي والحركات",
+    "tabCustomers": "العملاء والكروت",
+    "tabActivity": "الحركات",
+    "loadError": "تعذّر تحميل البيانات.",
+    "search": "دوّر بالاسم أو الجوال أو كود الكارت أو اللوحة",
+    "filter_active": "شغالة",
+    "filter_finished": "منتهية",
+    "filter_all": "الكل",
+    "noCards": "مفيش كروت هنا.",
+    "noWashes": "لسه مفيش غسلات اتسجلت.",
+    "statActive": "كروت شغالة",
+    "statLeft": "غسلات فاضلة",
+    "statMonth": "غسلات الشهر ده",
+    "promoSummary": "{n} غسلة من عروض لايف لاينز — اتضاف لمحفظتك {amount} ر.س",
+    "bought": "اشترى {date}",
+    "expires": "صالح لحد {date}",
+    "promoWash": "غسلة عرض لايف لاينز",
+    "customer": "عميل"
   }
 }

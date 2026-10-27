@@ -1,4 +1,3 @@
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,7 +10,7 @@ import 'customer_ui.dart';
 import 'wallet_card.dart';
 
 /// الكارت بالكامل — بيتحدّث لحظياً: الكارت بشكل المحفظة، الـ QR والكود،
-/// "محاكاة غسلة" للكروت التجريبية، وسجل الغسلات.
+/// وسجل الغسلات.
 class WashCardScreen extends StatefulWidget {
   const WashCardScreen({super.key, required this.cardId, this.service});
 
@@ -28,40 +27,6 @@ class _WashCardScreenState extends State<WashCardScreen> {
   late final _service = widget.service ?? WashCardService();
   late final _card = _service.watchCard(widget.cardId);
   late final _redemptions = _service.watchRedemptions(widget.cardId);
-  bool _simulating = false;
-
-  Future<void> _simulate() async {
-    setState(() => _simulating = true);
-    try {
-      final result = await _service.simulateWash(widget.cardId);
-      if (!mounted) return;
-      WashUi.snack(
-        context,
-        result.remaining > 0
-            ? 'scanCard.doneRemaining'.tr(
-                namedArgs: {
-                  'n': '${result.remaining}',
-                  'total': '${result.washesTotal}',
-                },
-              )
-            : 'scanCard.doneLast'.tr(),
-      );
-    } on FirebaseFunctionsException catch (e) {
-      if (mounted) {
-        WashUi.snack(
-          context,
-          e.message ?? 'scanCard.redeemError'.tr(),
-          error: true,
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        WashUi.snack(context, 'scanCard.redeemError'.tr(), error: true);
-      }
-    } finally {
-      if (mounted) setState(() => _simulating = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -176,36 +141,6 @@ class _WashCardScreenState extends State<WashCardScreen> {
           ),
         ),
 
-        // ---------- كارت تجريبي: محاكاة غسلة ----------
-        if (card.canSimulate) ...[
-          const SizedBox(height: 16),
-          SoftNote(
-            icon: Icons.science_outlined,
-            text: 'washWallet.testNote'.tr(),
-            color: WashUi.warning,
-          ),
-          if (active) ...[
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _simulating ? null : _simulate,
-              style: CUi.outline().copyWith(
-                foregroundColor: const WidgetStatePropertyAll(WashUi.warning),
-                side: WidgetStatePropertyAll(
-                  BorderSide(color: WashUi.warning.withValues(alpha: 0.6)),
-                ),
-              ),
-              icon: _simulating
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.local_car_wash_outlined, size: 18),
-              label: Text('washWallet.simulate'.tr()),
-            ),
-          ],
-        ],
-
         // ---------- السجل ----------
         const SizedBox(height: 22),
         Text('cards.history'.tr(), style: CText.section),
@@ -307,8 +242,6 @@ class _HistoryItem extends StatelessWidget {
                               redemption.washName,
                             if (redemption.branchName.isNotEmpty)
                               redemption.branchName,
-                            if (redemption.simulated)
-                              'washWallet.simulatedTag'.tr(),
                           ].join(' • '),
                           style: CText.micro,
                         ),

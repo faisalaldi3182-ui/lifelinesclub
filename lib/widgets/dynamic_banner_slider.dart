@@ -94,6 +94,8 @@ class _DynamicBannerSliderState extends State<DynamicBannerSlider> {
       case BannerActionType.marketing:
         _openOffersScreen();
         break;
+      case BannerActionType.none:
+        break;
     }
   }
 
@@ -345,7 +347,43 @@ class _DynamicBannerSliderState extends State<DynamicBannerSlider> {
     );
   }
 
+  /// بانر صورة بس: التصميم كامل من غير أي كتابة فوقه.
+  Widget _buildImageOnlyBanner(BannerModel banner) {
+    return GestureDetector(
+      onTap: () => _handleBannerTap(banner),
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.symmetric(horizontal: 2),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          color: const Color(0xFF1A1A24),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.35),
+              blurRadius: 18,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: banner.imageUrl.isEmpty
+              ? const SizedBox.expand()
+              : Image.network(
+                  banner.imageUrl,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: double.infinity,
+                  errorBuilder: (context, error, stackTrace) =>
+                      const SizedBox.shrink(),
+                ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildOfferBannerCard(BannerModel banner) {
+    if (banner.imageOnly) return _buildImageOnlyBanner(banner);
     final String languageCode = context.locale.languageCode;
     final String title = banner.title(languageCode);
     final String subtitle = banner.subtitle(languageCode);
@@ -479,8 +517,6 @@ class _DynamicBannerSliderState extends State<DynamicBannerSlider> {
                             const SizedBox(height: 10),
                             _buildBannerPromoCodeChip(promoCode),
                           ],
-                          const SizedBox(height: 12),
-                          _buildBannerCtaButton(banner.actionType),
                         ],
                       ),
                     ),
@@ -515,56 +551,6 @@ class _DynamicBannerSliderState extends State<DynamicBannerSlider> {
               fontWeight: FontWeight.bold,
               letterSpacing: 0.3,
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBannerCtaButton(BannerActionType actionType) {
-    final String label;
-    switch (actionType) {
-      case BannerActionType.product:
-        label = 'home.bannerViewProduct'.tr();
-        break;
-      case BannerActionType.external:
-        label = 'home.bannerVisitLink'.tr();
-        break;
-      case BannerActionType.leadForm:
-        label = 'leadForm.cta'.tr();
-        break;
-      case BannerActionType.odooSignup:
-        label = 'odooSignup.cta'.tr();
-        break;
-      case BannerActionType.marketing:
-        label = 'home.bannerDiscoverOffer'.tr();
-        break;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-      decoration: BoxDecoration(
-        color: _neonColor,
-        borderRadius: BorderRadius.circular(30),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.black,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Icon(
-            context.locale.languageCode == 'ar'
-                ? Icons.arrow_back_rounded
-                : Icons.arrow_forward_rounded,
-            color: Colors.black,
-            size: 14,
           ),
         ],
       ),

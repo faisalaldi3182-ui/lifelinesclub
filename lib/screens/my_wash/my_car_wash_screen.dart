@@ -7,6 +7,7 @@ import '../../services/car_wash_repository.dart';
 import 'branch_form_screen.dart';
 import 'package_form_screen.dart';
 import 'scan_card_screen.dart';
+import 'wash_customers_screen.dart';
 import 'wash_profile_form_screen.dart';
 import 'wash_ui.dart';
 
@@ -92,6 +93,20 @@ class _MyCarWashScreenState extends State<MyCarWashScreen> {
           onPressed: () => _open(const ScanCardScreen()),
           icon: const Icon(Icons.qr_code_scanner_rounded),
           label: Text('scanCard.title'.tr()),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: () => _open(const WashCustomersScreen()),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.white,
+            minimumSize: const Size.fromHeight(48),
+            side: const BorderSide(color: Colors.white24),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          icon: const Icon(Icons.people_alt_outlined, color: WashUi.neon),
+          label: Text('washCustomers.title'.tr()),
         ),
         const SizedBox(height: 12),
         _StatusBanner(status: profile.status),

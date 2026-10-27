@@ -723,7 +723,11 @@
     "notified": "The customer got a notification with the washes left.",
     "platformCard": "Lifelines promo card — valid at every car wash",
     "platformCredit": "Recording this wash adds {amount} SAR to your wash's wallet.",
-    "platformLimit": "Used here {used} of {max}."
+    "platformLimit": "Used here {used} of {max}.",
+    "repeatTitle": "This card was just used",
+    "repeatCancel": "Cancel — don't deduct",
+    "repeatConfirm": "Yes, it's a new wash",
+    "recentWarning": "A wash was recorded on this card at your car wash {n} min ago. Make sure it isn't the same wash before deducting."
   },
   "checkout": {
     "title": "Confirm purchase",
@@ -845,5 +849,25 @@
     "activate": "Activate",
     "enterCode": "Enter the code first.",
     "error": "Couldn't activate the code, please try again."
+  },
+  "washCustomers": {
+    "title": "My customers & activity",
+    "tabCustomers": "Customers & cards",
+    "tabActivity": "Activity",
+    "loadError": "Couldn't load the data.",
+    "search": "Search by name, phone, card code or plate",
+    "filter_active": "Active",
+    "filter_finished": "Finished",
+    "filter_all": "All",
+    "noCards": "No cards here.",
+    "noWashes": "No washes recorded yet.",
+    "statActive": "Active cards",
+    "statLeft": "Washes left",
+    "statMonth": "Washes this month",
+    "promoSummary": "{n} Lifelines promo washes — {amount} SAR added to your wallet",
+    "bought": "Bought {date}",
+    "expires": "Valid until {date}",
+    "promoWash": "Lifelines promo wash",
+    "customer": "Customer"
   }
 }

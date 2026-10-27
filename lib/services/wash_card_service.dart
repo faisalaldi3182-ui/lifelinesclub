@@ -28,6 +28,7 @@ class ScannedCard {
     this.washValue = 0,
     this.maxPerWash = 0,
     this.usedHere = 0,
+    this.recentRepeatMinutes,
   });
 
   final String id;
@@ -61,6 +62,9 @@ class ScannedCard {
   final int maxPerWash;
   final int usedHere;
 
+  /// اتسجلت عليه غسلة في نفس المغسلة من كام دقيقة (تحذير من التكرار).
+  final int? recentRepeatMinutes;
+
   bool get canRedeem => status == 'active';
 
   factory ScannedCard.fromMap(Map<String, dynamic> m) => ScannedCard(
@@ -86,6 +90,7 @@ class ScannedCard {
     washValue: (m['washValue'] as num?)?.toDouble() ?? 0,
     maxPerWash: (m['maxPerWash'] as num?)?.toInt() ?? 0,
     usedHere: (m['usedHere'] as num?)?.toInt() ?? 0,
+    recentRepeatMinutes: (m['recentRepeatMinutes'] as num?)?.toInt(),
   );
 }
 
@@ -152,6 +157,42 @@ class WashCardService {
       .snapshots()
       .map((s) => s.docs.map(WashRedemption.fromFirestore).toList());
 
+  /// كروت المغسلة (اللي اتباعت منها أو اتمنحت) — "عملائي" عند صاحب المغسلة.
+  Stream<List<WashCard>> watchWashCards(String washId) => _db
+      .collection('wash_cards')
+      .where('wash_id', isEqualTo: washId)
+      .snapshots()
+      .map((s) {
+        final cards = s.docs
+            .map(WashCard.fromFirestore)
+            .where((c) => !c.isTest)
+            .toList();
+        cards.sort(
+          (a, b) => (b.purchasedAt ?? DateTime(0)).compareTo(
+            a.purchasedAt ?? DateTime(0),
+          ),
+        );
+        return cards;
+      });
+
+  /// كل الغسلات اللي اتسجلت في المغسلة (كروتها + كروت عروض لايف لاينز)،
+  /// الأحدث الأول.
+  Stream<List<WashRedemption>> watchWashRedemptions(
+    String washId, {
+    int limit = 300,
+  }) => _db
+      .collectionGroup('redemptions')
+      .where('wash_id', isEqualTo: washId)
+      .orderBy('at', descending: true)
+      .limit(limit)
+      .snapshots()
+      .map(
+        (s) => s.docs
+            .map(WashRedemption.fromFirestore)
+            .where((r) => !r.isTest && !r.simulated)
+            .toList(),
+      );
+
   /// المغسلة مسحت QR أو كتبت الكود القصير.
   Future<CardLookup> lookup(String code) async {
     final result = await _functions
@@ -172,6 +213,7 @@ class WashCardService {
     required String cardId,
     required String branchId,
     required String requestId,
+    bool confirmRepeat = false,
   }) async {
     final result = await _functions
         .httpsCallable('redeemWashCard')
@@ -179,19 +221,8 @@ class WashCardService {
           'cardId': cardId,
           'branchId': branchId,
           'requestId': requestId,
+          if (confirmRepeat) 'confirmRepeat': true,
         });
-    final data = Map<String, dynamic>.from(result.data as Map);
-    return RedeemResult(
-      remaining: (data['remaining'] as num).toInt(),
-      washesTotal: (data['washesTotal'] as num).toInt(),
-    );
-  }
-
-  /// "محاكاة غسلة" على كارت تجريبي — نفس تسجيل المغسلة بالظبط على السيرفر.
-  Future<RedeemResult> simulateWash(String cardId) async {
-    final result = await _functions
-        .httpsCallable('simulateTestWash')
-        .call<Object?>({'cardId': cardId, 'requestId': newRequestId()});
     final data = Map<String, dynamic>.from(result.data as Map);
     return RedeemResult(
       remaining: (data['remaining'] as num).toInt(),

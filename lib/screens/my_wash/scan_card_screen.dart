@@ -92,7 +92,37 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
     }
   }
 
-  Future<void> _redeem() async {
+  /// السيرفر رفض لأن الكارت اتخصم منه هنا من دقايق — نسأل الموظف.
+  Future<bool> _confirmRepeat(String message) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: WashUi.card,
+        title: Text(
+          'scanCard.repeatTitle'.tr(),
+          style: const TextStyle(color: Colors.white),
+        ),
+        content: Text(
+          message,
+          style: const TextStyle(color: Colors.white70, height: 1.6),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text('scanCard.repeatCancel'.tr()),
+          ),
+          ElevatedButton(
+            style: WashUi.primaryButton(),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text('scanCard.repeatConfirm'.tr()),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _redeem({bool confirmRepeat = false}) async {
     final lookup = _lookup;
     final branchId = _branchId;
     if (lookup == null) return;
@@ -109,6 +139,7 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
         cardId: lookup.card.id,
         branchId: branchId,
         requestId: _requestId,
+        confirmRepeat: confirmRepeat,
       );
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_lastBranchKey, branchId);
@@ -119,10 +150,16 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
       });
     } on FirebaseFunctionsException catch (e) {
       if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = e.message ?? 'scanCard.redeemError'.tr();
-      });
+      setState(() => _busy = false);
+      // تكرار محتمل: الخصم التاني بس بعد تأكيد صريح
+      if (e.code == 'already-exists' && !confirmRepeat) {
+        final again = await _confirmRepeat(
+          e.message ?? 'scanCard.repeatTitle'.tr(),
+        );
+        if (again && mounted) await _redeem(confirmRepeat: true);
+        return;
+      }
+      setState(() => _error = e.message ?? 'scanCard.redeemError'.tr());
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -299,6 +336,31 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
                 color: WashUi.warning,
                 fontWeight: FontWeight.bold,
               ),
+            ),
+          ),
+        // اتسجلت عليه غسلة هنا من دقايق — غالباً مسح مكرر
+        if (card.recentRepeatMinutes != null)
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: WashUi.danger.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: WashUi.danger.withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.warning_amber_rounded, color: WashUi.danger),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'scanCard.recentWarning'.tr(
+                      namedArgs: {'n': '${card.recentRepeatMinutes}'},
+                    ),
+                    style: const TextStyle(color: Colors.white, height: 1.5),
+                  ),
+                ),
+              ],
             ),
           ),
         // كارت عرض لايف لاينز: يشتغل في كل المغاسل، والمنصة بتعوّض المغسلة

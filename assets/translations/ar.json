@@ -868,6 +868,7 @@
     "bought": "اشترى {date}",
     "expires": "صالح لحد {date}",
     "promoWash": "غسلة عرض لايف لاينز",
-    "customer": "عميل"
+    "customer": "عميل",
+    "test": "تجريبي"
   }
 }

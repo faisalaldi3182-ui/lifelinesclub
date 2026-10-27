@@ -411,6 +411,7 @@ class _CardTile extends StatelessWidget {
                   style: const TextStyle(color: WashUi.dim, fontSize: 11.5),
                 ),
               ),
+              if (card.isTest) ...[const _TestChip(), const SizedBox(width: 6)],
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
@@ -528,12 +529,38 @@ class _WashTile extends StatelessWidget {
                   ),
                   style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
+              if (wash.isTest || wash.simulated) ...[
+                const SizedBox(height: 4),
+                const _TestChip(),
+              ],
             ],
           ),
         ],
       ),
     );
   }
+}
+
+/// كارت أو غسلة من البوابة التجريبية (مش فلوس حقيقية).
+class _TestChip extends StatelessWidget {
+  const _TestChip();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+    decoration: BoxDecoration(
+      color: WashUi.warning.withValues(alpha: 0.15),
+      borderRadius: BorderRadius.circular(6),
+    ),
+    child: Text(
+      'washCustomers.test'.tr(),
+      style: const TextStyle(
+        color: WashUi.warning,
+        fontSize: 10.5,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
 }
 
 class _Message extends StatelessWidget {

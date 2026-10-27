@@ -163,10 +163,9 @@ class WashCardService {
       .where('wash_id', isEqualTo: washId)
       .snapshots()
       .map((s) {
-        final cards = s.docs
-            .map(WashCard.fromFirestore)
-            .where((c) => !c.isTest)
-            .toList();
+        // الكروت التجريبية (البوابة التجريبية) بتظهر كمان بعلامة "تجريبي"
+        // — لحد ما البوابة الحقيقية تشتغل كل الشراء تجريبي.
+        final cards = s.docs.map(WashCard.fromFirestore).toList();
         cards.sort(
           (a, b) => (b.purchasedAt ?? DateTime(0)).compareTo(
             a.purchasedAt ?? DateTime(0),
@@ -186,12 +185,7 @@ class WashCardService {
       .orderBy('at', descending: true)
       .limit(limit)
       .snapshots()
-      .map(
-        (s) => s.docs
-            .map(WashRedemption.fromFirestore)
-            .where((r) => !r.isTest && !r.simulated)
-            .toList(),
-      );
+      .map((s) => s.docs.map(WashRedemption.fromFirestore).toList());
 
   /// المغسلة مسحت QR أو كتبت الكود القصير.
   Future<CardLookup> lookup(String code) async {

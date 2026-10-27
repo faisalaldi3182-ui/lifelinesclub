@@ -868,6 +868,7 @@
     "bought": "Bought {date}",
     "expires": "Valid until {date}",
     "promoWash": "Lifelines promo wash",
-    "customer": "Customer"
+    "customer": "Customer",
+    "test": "Test"
   }
 }

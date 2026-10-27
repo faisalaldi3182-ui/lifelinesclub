@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -35,11 +37,31 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await PushNotificationService.showBackgroundNotification(message);
 }
 
+/// App Check: كل طلب لـ Firestore و Storage و Functions بيتبعت معاه إثبات
+/// إن التطبيق أصلي (Play Integrity / DeviceCheck). السيرفر لسه في وضع
+/// المراقبة — ما بيرفضش اللي من غير إثبات — فلو التحقق فشل (نسخة مش من
+/// المتجر مثلاً) التطبيق بيكمّل عادي.
+Future<void> _activateAppCheck() async {
+  try {
+    await FirebaseAppCheck.instance.activate(
+      providerAndroid: kDebugMode
+          ? const AndroidDebugProvider()
+          : const AndroidPlayIntegrityProvider(),
+      providerApple: kDebugMode
+          ? const AppleDebugProvider()
+          : const AppleDeviceCheckProvider(),
+    );
+  } catch (e) {
+    debugPrint('⚠️ App Check activation failed: $e');
+  }
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _forceArabicDefaultOnce();
   await EasyLocalization.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await _activateAppCheck();
 
   // معالج رسائل FCM في الخلفية — يجب تسجيله قبل runApp مباشرة
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);

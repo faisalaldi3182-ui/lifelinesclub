@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'invoices/invoice_screen.dart';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -257,6 +258,9 @@ class _HomeScreenState extends State<HomeScreen> {
         break;
       case PendingNotificationRoute.wallet:
         _push(const WalletScreen());
+        break;
+      case PendingNotificationRoute.invoice:
+        _pushIf(destination.routeId, (id) => InvoiceScreen(invoiceId: id));
         break;
       default:
         _goToTab(0);

@@ -2,7 +2,7 @@ name: lifeliensclub
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 1.0.0+23
+version: 1.0.0+24
 
 environment:
   sdk: ^3.12.2
@@ -38,6 +38,8 @@ dependencies:
   cloud_functions: ^6.3.6
   video_player: ^2.14.1
   chewie: ^1.17.2
+  firebase_app_check: ^0.4.6
+  pdf: ^3.13.1
 
 dev_dependencies:
   flutter_test:

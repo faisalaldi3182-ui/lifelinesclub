@@ -1,4 +1,8 @@
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
+import '../invoices/invoice_screen.dart';
+import '../../services/invoice_service.dart';
+import '../../models/invoice.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -12,12 +16,20 @@ import 'wallet_card.dart';
 /// الكارت بالكامل — بيتحدّث لحظياً: الكارت بشكل المحفظة، الـ QR والكود،
 /// وسجل الغسلات.
 class WashCardScreen extends StatefulWidget {
-  const WashCardScreen({super.key, required this.cardId, this.service});
+  const WashCardScreen({
+    super.key,
+    required this.cardId,
+    this.service,
+    this.invoices,
+    this.customerId,
+  });
 
   final String cardId;
 
   /// للاختبارات بس — الافتراضي الخدمة الحقيقية.
   final WashCardService? service;
+  final InvoiceService? invoices;
+  final String? customerId;
 
   @override
   State<WashCardScreen> createState() => _WashCardScreenState();
@@ -27,6 +39,16 @@ class _WashCardScreenState extends State<WashCardScreen> {
   late final _service = widget.service ?? WashCardService();
   late final _card = _service.watchCard(widget.cardId);
   late final _redemptions = _service.watchRedemptions(widget.cardId);
+
+  /// فاتورة الشراء (لو الكارت اتشرى من التطبيق)
+  late final Stream<Invoice?> _invoice = () {
+    final uid = widget.customerId ?? FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return Stream<Invoice?>.value(null);
+    return (widget.invoices ?? InvoiceService()).watchCardInvoice(
+      cardId: widget.cardId,
+      customerId: uid,
+    );
+  }();
 
   @override
   Widget build(BuildContext context) {
@@ -139,6 +161,27 @@ class _WashCardScreenState extends State<WashCardScreen> {
               ),
             ],
           ),
+        ),
+
+        StreamBuilder<Invoice?>(
+          stream: _invoice,
+          builder: (context, snap) {
+            final invoice = snap.data;
+            if (invoice == null) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: OutlinedButton.icon(
+                style: CUi.outline(),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => InvoiceScreen(invoiceId: invoice.id),
+                  ),
+                ),
+                icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                label: Text('invoice.viewPurchase'.tr()),
+              ),
+            );
+          },
         ),
 
         // ---------- السجل ----------

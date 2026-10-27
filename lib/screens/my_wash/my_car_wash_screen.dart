@@ -1,4 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'wash_tax_screen.dart';
+import 'wash_invoices_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -107,6 +109,26 @@ class _MyCarWashScreenState extends State<MyCarWashScreen> {
           ),
           icon: const Icon(Icons.people_alt_outlined, color: WashUi.neon),
           label: Text('washCustomers.title'.tr()),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _SmallAction(
+                icon: Icons.receipt_long_outlined,
+                label: 'washInvoices.title'.tr(),
+                onTap: () => _open(const WashInvoicesScreen()),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _SmallAction(
+                icon: Icons.account_balance_outlined,
+                label: 'washTax.title'.tr(),
+                onTap: () => _open(const WashTaxScreen()),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         _StatusBanner(status: profile.status),
@@ -612,5 +634,31 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: Text(text, style: const TextStyle(color: WashUi.dim)),
+  );
+}
+
+class _SmallAction extends StatelessWidget {
+  const _SmallAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: onTap,
+    style: OutlinedButton.styleFrom(
+      foregroundColor: Colors.white,
+      minimumSize: const Size.fromHeight(46),
+      side: const BorderSide(color: Colors.white24),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    icon: Icon(icon, color: WashUi.neon, size: 20),
+    label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
   );
 }

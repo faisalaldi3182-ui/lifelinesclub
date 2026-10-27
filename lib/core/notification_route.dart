@@ -29,6 +29,9 @@ class PendingNotificationRoute {
   /// محفظة المغسلة.
   static const String wallet = '/wallet';
 
+  /// فاتورة (بيع أو عمولة) — `id` = رقم الفاتورة.
+  static const String invoice = '/invoice';
+
   /// اشتقاق المسار من `action_type` — ما تكتبه لوحة الأدمن، وما ترسله نسخ
   /// الدوال القديمة التي لم تكن ترسل `route`.
   static const Map<String, String> _actionTypeRoutes = {

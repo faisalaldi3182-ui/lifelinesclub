@@ -11,7 +11,10 @@ import 'wash_ui.dart';
 /// "مسح كارت عميل": الموظف يمسح الـ QR (أو يكتب الكود) ← يشوف العميل
 /// والباقة والباقي ← "تسجيل غسلة". الخصم نفسه على السيرفر (redeemWashCard).
 class ScanCardScreen extends StatefulWidget {
-  const ScanCardScreen({super.key});
+  const ScanCardScreen({super.key, this.initialCode});
+
+  /// كود اتمسح قبل كده (من شاشة المسح الموحدة) — بيتدوّر عليه على طول.
+  final String? initialCode;
 
   @override
   State<ScanCardScreen> createState() => _ScanCardScreenState();
@@ -31,6 +34,15 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
   String _requestId = WashCardService.newRequestId();
   RedeemResult? _result;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final code = widget.initialCode;
+    if (code != null && code.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _find(code));
+    }
+  }
 
   @override
   void dispose() {

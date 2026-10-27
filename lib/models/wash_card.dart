@@ -35,6 +35,7 @@ class WashCard {
     this.maxPerWash = 0,
     this.customerName = '',
     this.customerPhone = '',
+    this.price = 0,
   });
 
   final String id;
@@ -70,6 +71,9 @@ class WashCard {
   /// صاحب الكارت — بيظهر للمغسلة في "عملائي".
   final String customerName;
   final String customerPhone;
+
+  /// المبلغ اللي اتدفع في الباقة (0 لكروت الهدايا والكوبونات).
+  final double price;
 
   String packageName(String languageCode) =>
       languageCode == 'en' && packageNameEn.trim().isNotEmpty
@@ -122,6 +126,7 @@ class WashCard {
       maxPerWash: count(d['max_per_wash']),
       customerName: (d['customer_name'] ?? '').toString(),
       customerPhone: (d['customer_phone'] ?? '').toString(),
+      price: d['price'] is num ? (d['price'] as num).toDouble() : 0,
     );
   }
 }

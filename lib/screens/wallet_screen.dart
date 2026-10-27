@@ -10,7 +10,14 @@ import 'products_screen.dart';
 import '../widgets/load_error_view.dart';
 
 class WalletScreen extends StatefulWidget {
-  const WalletScreen({super.key, this.openScannerOnStart = false});
+  const WalletScreen({
+    super.key,
+    this.openScannerOnStart = false,
+    this.initialCouponCode,
+  });
+
+  /// كوبون اتمسح من شاشة المسح الموحدة — بيفتح تأكيد إضافته على طول.
+  final String? initialCouponCode;
 
   /// يُفتح من زر الماسح في الشاشة الرئيسية: الكاميرا مباشرة، ثم نافذة
   /// تأكيد استرداد الكوبون بالكود الممسوح.
@@ -41,7 +48,13 @@ class _WalletScreenState extends State<WalletScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.openScannerOnStart) {
+    final initial = widget.initialCouponCode;
+    if (initial != null && initial.trim().isNotEmpty) {
+      _couponController.text = initial.trim();
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _showScanCustomerCouponDialog(),
+      );
+    } else if (widget.openScannerOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scanThenConfirm());
     }
   }

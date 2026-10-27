@@ -32,6 +32,9 @@ import 'wallet_screen.dart';
 import '../widgets/load_error_view.dart';
 import '../core/contact_info.dart';
 import 'customer/customer_home_screen.dart';
+import 'my_wash/unified_scan.dart';
+import 'my_wash/wash_customers_screen.dart';
+import 'customer/wash_card_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -237,9 +240,35 @@ class _HomeScreenState extends State<HomeScreen> {
       case PendingNotificationRoute.academy:
         _goToTab(2);
         break;
+      case PendingNotificationRoute.myCard:
+        _pushIf(destination.routeId, (id) => WashCardScreen(cardId: id));
+        break;
+      // شاشات المغسلة: الإشعار بيوصل لصاحب المغسلة بس، والقواعد بتمنع أي حد
+      // تاني يقرا الكارت (الشاشة بتقول "مش متاح"). من غير شرط على الدور لأن
+      // الدور ممكن لسه ما اتحمّلش لما التطبيق يتفتح من الإشعار.
+      case PendingNotificationRoute.washSubscription:
+        _pushIf(
+          destination.routeId,
+          (id) => WashSubscriptionScreen(cardId: id),
+        );
+        break;
+      case PendingNotificationRoute.washCustomers:
+        _push(const WashCustomersScreen());
+        break;
+      case PendingNotificationRoute.wallet:
+        _push(const WalletScreen());
+        break;
       default:
         _goToTab(0);
     }
+  }
+
+  void _push(Widget screen) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+
+  void _pushIf(String? id, Widget Function(String id) builder) {
+    if (id == null || id.isEmpty) return;
+    _push(builder(id));
   }
 
   bool get _canRedeemCoupons => userRole == 'car_wash' || userRole == 'admin';
@@ -293,16 +322,9 @@ class _HomeScreenState extends State<HomeScreen> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  // الماسح يفتح مسار استرداد الكوبون كاملاً في المحفظة: الكاميرا ثم تأكيد
-  // الكود — شاشة QRScannerScreen وحدها تعيد الكود فقط دون استرداده.
-  void _openScanner() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const WalletScreen(openScannerOnStart: true),
-      ),
-    );
-  }
+  // مسح واحد للمغسلة: كارت غسيل العميل ← الكارت والخصم، وكوبون الخصم ←
+  // إضافته للمحفظة (unified_scan.dart بيحدد حسب الكود).
+  void _openScanner() => openUnifiedScan(context);
 
   Future<void> _logout() async {
     final bool? confirm = await showDialog<bool>(

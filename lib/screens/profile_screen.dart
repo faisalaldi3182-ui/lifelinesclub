@@ -4,7 +4,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'quotation_history_screen.dart';
 import 'edit_business_profile_screen.dart';
 import 'my_wash/my_car_wash_screen.dart';
-import 'my_wash/scan_card_screen.dart';
 import 'agents_screen.dart';
 import 'wallet_screen.dart';
 import 'static_info_screen.dart';
@@ -340,15 +339,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     MaterialPageRoute(
                       builder: (_) => const EditBusinessProfileScreen(),
                     ),
-                  ),
-                ),
-                _buildProfileOption(
-                  Icons.qr_code_scanner_rounded,
-                  'scanCard.title'.tr(),
-                  'scanCard.menuSubtitle'.tr(),
-                  () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const ScanCardScreen()),
                   ),
                 ),
                 _buildProfileOption(

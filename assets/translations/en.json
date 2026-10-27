@@ -870,5 +870,23 @@
     "promoWash": "Lifelines promo wash",
     "customer": "Customer",
     "test": "Test"
+  },
+  "unifiedScan": {
+    "title": "Scan a customer card or discount coupon"
+  },
+  "washSubscription": {
+    "title": "Subscription details",
+    "unavailable": "This subscription isn't available — it may be cancelled or not linked to your account.",
+    "history": "Recorded washes",
+    "noWashes": "No washes recorded on this card yet.",
+    "code": "Card code",
+    "paid": "Amount paid",
+    "source": "Subscribed via",
+    "source_purchase": "In-app purchase",
+    "source_admin_grant": "Gift from admin",
+    "source_coupon": "Promo coupon",
+    "used": "Washes used",
+    "purchased": "Subscribed on",
+    "expires": "Valid until"
   }
 }

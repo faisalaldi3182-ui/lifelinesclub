@@ -16,6 +16,19 @@ class PendingNotificationRoute {
   static const String products = '/products';
   static const String academy = '/academy';
 
+  /// إشعارات الكروت الشخصية (من السيرفر):
+  /// كارت العميل نفسه (الـ QR والمتبقي) — `id` = رقم الكارت.
+  static const String myCard = '/my-card';
+
+  /// تفاصيل اشتراك عميل عند المغسلة — `id` = رقم الكارت.
+  static const String washSubscription = '/wash-subscription';
+
+  /// "عملائي والحركات" (غسلات عروض لايف لاينز اللي الكارت مش تبع المغسلة).
+  static const String washCustomers = '/wash-customers';
+
+  /// محفظة المغسلة.
+  static const String wallet = '/wallet';
+
   /// اشتقاق المسار من `action_type` — ما تكتبه لوحة الأدمن، وما ترسله نسخ
   /// الدوال القديمة التي لم تكن ترسل `route`.
   static const Map<String, String> _actionTypeRoutes = {

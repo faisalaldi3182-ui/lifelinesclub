@@ -155,7 +155,16 @@ class _WashCustomersScreenState extends State<WashCustomersScreen> {
         if (visible.isEmpty)
           _Message('washCustomers.noCards'.tr())
         else
-          for (final c in visible) _CardTile(card: c),
+          for (final c in visible)
+            _CardTile(
+              card: c,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      WashSubscriptionScreen(cardId: c.id, service: _service),
+                ),
+              ),
+            ),
       ],
     );
   }
@@ -292,9 +301,10 @@ class _Summary extends StatelessWidget {
 
 /// كارت عميل: الاسم والجوال، الباقة، الغسلات الفاضلة، والصلاحية.
 class _CardTile extends StatelessWidget {
-  const _CardTile({required this.card});
+  const _CardTile({required this.card, this.onTap});
 
   final WashCard card;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -310,7 +320,7 @@ class _CardTile extends StatelessWidget {
       WashCardStatus.expired => 'cards.statusExpired'.tr(),
       WashCardStatus.cancelled => 'cards.statusCancelled'.tr(),
     };
-    return Container(
+    final tile = Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -434,6 +444,8 @@ class _CardTile extends StatelessWidget {
         ],
       ),
     );
+    if (onTap == null) return tile;
+    return GestureDetector(onTap: onTap, child: tile);
   }
 }
 
@@ -579,4 +591,172 @@ class _Message extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// تفاصيل اشتراك عميل واحد عند المغسلة — بتفتح من إشعار "بيع باقة جديدة"
+/// أو "اتسجّلت غسلة"، أو بالضغط على كارت العميل في "عملائي والحركات".
+class WashSubscriptionScreen extends StatefulWidget {
+  const WashSubscriptionScreen({super.key, required this.cardId, this.service});
+
+  final String cardId;
+
+  /// للاختبارات بس — الافتراضي الخدمة الحقيقية.
+  final WashCardService? service;
+
+  @override
+  State<WashSubscriptionScreen> createState() => _WashSubscriptionScreenState();
+}
+
+class _WashSubscriptionScreenState extends State<WashSubscriptionScreen> {
+  late final _service = widget.service ?? WashCardService();
+  late final _card = _service.watchCard(widget.cardId);
+  late final _washes = _service.watchRedemptions(widget.cardId);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: WashUi.bg,
+      appBar: AppBar(
+        backgroundColor: WashUi.bg,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        title: Text(
+          'washSubscription.title'.tr(),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        ),
+      ),
+      body: StreamBuilder<WashCard?>(
+        stream: _card,
+        builder: (context, snap) {
+          // كارت اتمسح أو مش تبع المغسلة دي (القواعد بترفض القراية)
+          if (snap.hasError ||
+              (snap.connectionState == ConnectionState.active &&
+                  snap.data == null)) {
+            return _Message('washSubscription.unavailable'.tr());
+          }
+          final card = snap.data;
+          if (card == null) {
+            return const Center(
+              child: CircularProgressIndicator(color: WashUi.neon),
+            );
+          }
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            children: [
+              _CardTile(card: card),
+              _SubscriptionDetails(card: card),
+              const SizedBox(height: 16),
+              Text(
+                'washSubscription.history'.tr(),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
+              ),
+              const SizedBox(height: 8),
+              StreamBuilder<List<WashRedemption>>(
+                stream: _washes,
+                builder: (context, washesSnap) {
+                  final washes = washesSnap.data;
+                  if (washesSnap.hasError) {
+                    return _Message('washCustomers.loadError'.tr());
+                  }
+                  if (washes == null) {
+                    return const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(
+                        child: CircularProgressIndicator(color: WashUi.neon),
+                      ),
+                    );
+                  }
+                  if (washes.isEmpty) {
+                    return _Message('washSubscription.noWashes'.tr());
+                  }
+                  return Column(
+                    children: [
+                      for (final w in washes) _WashTile(wash: w, card: card),
+                    ],
+                  );
+                },
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// بيانات الاشتراك نفسه: الكود، السعر، والتواريخ.
+class _SubscriptionDetails extends StatelessWidget {
+  const _SubscriptionDetails({required this.card});
+
+  final WashCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(String label, String value, {bool ltr = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(color: WashUi.dim, fontSize: 13),
+            ),
+          ),
+          Directionality(
+            textDirection: ltr ? TextDirection.ltr : Directionality.of(context),
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final used = card.washesTotal - card.washesRemaining;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: WashUi.card,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        children: [
+          row('washSubscription.code'.tr(), card.displayCode, ltr: true),
+          if (card.price > 0)
+            row(
+              'washSubscription.paid'.tr(),
+              '${_money(card.price)} ${'carWash.currency'.tr()}',
+            ),
+          row(
+            'washSubscription.source'.tr(),
+            'washSubscription.source_${card.source}'.tr(),
+          ),
+          row(
+            'washSubscription.used'.tr(),
+            '$used / ${card.washesTotal}',
+            ltr: true,
+          ),
+          row(
+            'washSubscription.purchased'.tr(),
+            _date(card.purchasedAt, time: true),
+            ltr: true,
+          ),
+          row(
+            'washSubscription.expires'.tr(),
+            _date(card.expiresAt),
+            ltr: true,
+          ),
+        ],
+      ),
+    );
+  }
 }

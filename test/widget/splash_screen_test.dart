@@ -20,7 +20,12 @@ void main() {
     // to LoginScreen after a delay, and LoginScreen touches FirebaseAuth.instance
     // eagerly, which isn't initialized in this widget-test environment.
     await tester.pumpWidget(wrapWithLocalization(const SplashScreen()));
-    await tester.pump(); // let easy_localization's async asset load resolve
+    // translations load through real async I/O (time depends on the JSON
+    // size), which fake time doesn't advance — wait for it in real time.
+    // (no pumpAndSettle: the spinner never settles)
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 500)),
+    );
     await tester.pump();
     await tester.pump(
       const Duration(milliseconds: 1600),

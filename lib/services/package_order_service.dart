@@ -29,6 +29,7 @@ class PackageOrderService {
     String? branchId,
     String? plate,
     String method = 'card',
+    String? offerId,
   }) async {
     final result = await _functions
         .httpsCallable('createPackageOrder')
@@ -38,6 +39,7 @@ class PackageOrderService {
           'size': size,
           'method': method,
           'branchId': ?branchId,
+          'offerId': ?offerId,
           if (plate != null && plate.trim().isNotEmpty) 'plate': plate.trim(),
         });
     final data = Map<String, dynamic>.from(result.data as Map);

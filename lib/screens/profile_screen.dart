@@ -7,6 +7,7 @@ import 'my_wash/my_car_wash_screen.dart';
 import 'agents_screen.dart';
 import 'wallet_screen.dart';
 import 'static_info_screen.dart';
+import 'customer/offer_screens.dart';
 import 'customer/vehicles.dart';
 import '../services/account_service.dart';
 import '../widgets/delete_account_flow.dart';
@@ -418,6 +419,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const MyVehiclesScreen()),
+                ),
+              ),
+            if (_isCustomer)
+              _buildProfileOption(
+                Icons.local_offer_rounded,
+                'washOffer.myTitle'.tr(),
+                'washOffer.menuHint'.tr(),
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const MyOffersScreen()),
                 ),
               ),
             if (!_isCustomer)

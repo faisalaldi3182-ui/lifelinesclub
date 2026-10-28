@@ -177,6 +177,38 @@ class WashDiscoveryService {
     });
     return WashCatalog(washes: washes, position: position);
   }
+
+  /// مغسلة واحدة بفروعها وباقاتها الشغالة (لفتح عرض المغسلة) — `null`
+  /// لو مش معتمدة أو ما عندهاش حاجة تتباع.
+  Future<NearbyWash?> loadWash(String washId) async {
+    final ref = _db.collection('car_washes').doc(washId);
+    final results = await Future.wait([
+      ref.collection('branches').where('wash_approved', isEqualTo: true).get(),
+      ref.collection('packages').where('wash_approved', isEqualTo: true).get(),
+    ]);
+    final washDoc = await ref.get();
+    if (!washDoc.exists) return null;
+    final wash = CarWashProfile.fromFirestore(washDoc);
+    final branches = results[0].docs
+        .map(WashBranch.fromFirestore)
+        .where((b) => b.isActive)
+        .toList();
+    final packages =
+        results[1].docs
+            .map(WashPackage.fromFirestore)
+            .where((p) => p.isActive && p.prices.isNotEmpty)
+            .toList()
+          ..sort((a, b) => (a.minPrice ?? 0).compareTo(b.minPrice ?? 0));
+    if (branches.isEmpty || packages.isEmpty) return null;
+    return NearbyWash(
+      wash: wash,
+      branches: branches,
+      packages: packages,
+      nearestBranch: branches.first,
+      distanceKm: null,
+      position: null,
+    );
+  }
 }
 
 /// "1.2 كم" / "850 م" — مشتركة بين كل شاشات العميل.

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:shared_preferences/shared_preferences.dart'; // إضافة
 import 'package:firebase_auth/firebase_auth.dart'; // إضافة
+import '../services/account_service.dart';
 import '../core/guest_session.dart';
 import 'auth_wrapper.dart';
 
@@ -56,11 +57,11 @@ class _SplashScreenState extends State<SplashScreen>
       if (lastLoginStr != null) {
         final lastLoginDate = DateTime.parse(lastLoginStr);
         if (DateTime.now().difference(lastLoginDate).inHours >= 24) {
-          await FirebaseAuth.instance.signOut();
+          await AccountService.signOut();
           await prefs.remove('last_login_time');
         }
       } else {
-        await FirebaseAuth.instance.signOut();
+        await AccountService.signOut();
       }
     }
 

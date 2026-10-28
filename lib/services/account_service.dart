@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -22,8 +23,30 @@ class AccountService {
   /// AccessPolicy)، مع إيقاف إشعاراته على هذا الجهاز.
   static Future<void> signOutBlockedAccount() => _signOutAndForgetDevice();
 
+  /// تسجيل الخروج العادي (زر الخروج، انتهاء الجلسة اليومية...). لازم يمر
+  /// من هنا وليس `FirebaseAuth.signOut` مباشرة: الحساب يفك ارتباطه بالجهاز،
+  /// وإلا تفضل إشعاراته (مثلاً إشعارات المغسلة) توصل لأي حساب يدخل بعده
+  /// على نفس الجهاز.
+  static Future<void> signOut() => _signOutAndForgetDevice();
+
   static Future<void> _signOutAndForgetDevice() async {
-    // حذف توكن FCM يلغي اشتراكات الـ Topics على هذا الجهاز، فلا تصله
+    // 1) شيل التوكن من مستند الحساب (والمستخدم لسه مسجّل، فالقواعد تسمح).
+    // مهلة قصيرة: من غير نت الكتابة تتأجل، والسيرفر برضه بيفك التوكن من
+    // الحساب القديم أول ما حساب جديد يسجّله.
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      try {
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(uid)
+            .update({'fcm_token': FieldValue.delete()})
+            .timeout(const Duration(seconds: 4));
+      } catch (e) {
+        debugPrint('⚠️ Failed to clear FCM token on sign-out: $e');
+      }
+    }
+
+    // 2) حذف توكن FCM يلغي اشتراكات الـ Topics على هذا الجهاز، فلا تصله
     // إشعارات جماعية بعد خروج الحساب.
     try {
       await FirebaseMessaging.instance.deleteToken();

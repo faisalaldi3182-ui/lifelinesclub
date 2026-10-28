@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../services/vehicle_service.dart';
 import '../../models/vehicle.dart';
 import '../../models/car_wash_models.dart';
+import '../../models/wash_offer.dart';
 import '../../services/wash_discovery_service.dart';
 import '../../widgets/guest_gate.dart';
 import '../my_wash/wash_ui.dart';
@@ -24,10 +25,14 @@ class PackageDetailsScreen extends StatefulWidget {
     required this.package,
     required this.wash,
     this.fromWashScreen = false,
+    this.offer,
   });
 
   final WashPackage package;
   final NearbyWash wash;
+
+  /// جاي من عرض خصم من المغسلة — السعر بيظهر بعد الخصم.
+  final WashOffer? offer;
 
   /// جاي من بروفايل المغسلة؟ كارت المغسلة يرجّع بدل ما يفتحها تاني.
   final bool fromWashScreen;
@@ -66,7 +71,17 @@ class _PackageDetailsScreenState extends State<PackageDetailsScreen> {
   WashPackage get package => widget.package;
   NearbyWash get wash => widget.wash;
 
-  double get _price => package.prices.firstWhere((p) => p.size == _size).price;
+  double get _fullPrice =>
+      package.prices.firstWhere((p) => p.size == _size).price;
+
+  WashOffer? get _offer =>
+      widget.offer != null &&
+          widget.offer!.isLive &&
+          widget.offer!.appliesTo(package.id)
+      ? widget.offer
+      : null;
+
+  double get _price => _offer?.discountedPrice(_fullPrice) ?? _fullPrice;
 
   void _buy() {
     // الزائر يتصفح عادي، لكن الشراء لازم حساب
@@ -79,6 +94,7 @@ class _PackageDetailsScreenState extends State<PackageDetailsScreen> {
       wash: wash,
       size: _size,
       plate: _vehicle?.plate,
+      offer: _offer,
     );
   }
 
@@ -114,6 +130,7 @@ class _PackageDetailsScreenState extends State<PackageDetailsScreen> {
       ),
       bottomNavigationBar: _BuyBar(
         price: _price,
+        fullPrice: _offer == null ? null : _fullPrice,
         sizeLabel: _size.labelKey.tr(),
         onBuy: _buy,
       ),
@@ -126,6 +143,16 @@ class _PackageDetailsScreenState extends State<PackageDetailsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (_offer != null) ...[
+                  SoftNote(
+                    icon: Icons.local_offer_rounded,
+                    text: 'washOffer.appliedNote'.tr(
+                      namedArgs: {'title': _offer!.title},
+                    ),
+                    color: WashUi.neon,
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 if (package.description(languageCode).isNotEmpty) ...[
                   Text(package.description(languageCode), style: CText.body),
                   const SizedBox(height: 20),
@@ -552,11 +579,15 @@ class _Detail extends StatelessWidget {
 class _BuyBar extends StatelessWidget {
   const _BuyBar({
     required this.price,
+    this.fullPrice,
     required this.sizeLabel,
     required this.onBuy,
   });
 
   final double price;
+
+  /// السعر قبل خصم العرض (يظهر مشطوب).
+  final double? fullPrice;
   final String sizeLabel;
   final VoidCallback onBuy;
 
@@ -578,6 +609,13 @@ class _BuyBar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(sizeLabel, style: CText.micro),
+                  if (fullPrice != null)
+                    Text(
+                      '${formatPrice(fullPrice!)} ${'carWash.currency'.tr()}',
+                      style: CText.micro.copyWith(
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
                   Text(
                     '${formatPrice(price)} ${'carWash.currency'.tr()}',
                     style: CText.price.copyWith(fontSize: 18),

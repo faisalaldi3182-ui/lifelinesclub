@@ -7,6 +7,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../services/account_service.dart';
 import '../core/access_policy.dart';
 import '../core/guest_session.dart';
 import '../core/home_layout.dart';
@@ -36,6 +37,7 @@ import 'customer/customer_home_screen.dart';
 import 'my_wash/unified_scan.dart';
 import 'my_wash/wash_customers_screen.dart';
 import 'customer/wash_card_screen.dart';
+import 'customer/offer_screens.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -262,6 +264,9 @@ class _HomeScreenState extends State<HomeScreen> {
       case PendingNotificationRoute.invoice:
         _pushIf(destination.routeId, (id) => InvoiceScreen(invoiceId: id));
         break;
+      case PendingNotificationRoute.washOffer:
+        _pushIf(destination.routeId, (id) => OfferScreen(offerId: id));
+        break;
       default:
         _goToTab(0);
     }
@@ -367,7 +372,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (confirm == true) {
-      await FirebaseAuth.instance.signOut();
+      await AccountService.signOut();
       if (mounted) {
         Navigator.pushReplacement(
           context,
@@ -731,7 +736,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _signOutToLogin() async {
-    await FirebaseAuth.instance.signOut();
+    await AccountService.signOut();
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(
       context,

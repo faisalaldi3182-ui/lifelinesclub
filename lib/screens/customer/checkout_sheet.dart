@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/car_wash_models.dart';
 import '../../models/wash_card.dart';
+import '../../models/wash_offer.dart';
 import '../../services/package_order_service.dart';
 import '../../services/wash_card_service.dart';
 import '../../services/wash_discovery_service.dart';
@@ -26,6 +27,7 @@ Future<void> showCheckoutSheet(
   required NearbyWash wash,
   required VehicleSize size,
   String? plate,
+  WashOffer? offer,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -39,6 +41,7 @@ Future<void> showCheckoutSheet(
       wash: wash,
       size: size,
       initialPlate: plate,
+      offer: offer,
     ),
   );
 }
@@ -67,6 +70,7 @@ class CheckoutSheet extends StatefulWidget {
     required this.wash,
     required this.size,
     this.initialPlate,
+    this.offer,
     this.orderService,
   });
 
@@ -76,6 +80,9 @@ class CheckoutSheet extends StatefulWidget {
 
   /// لوحة السيارة اللي العميل اختارها من "سياراتي".
   final String? initialPlate;
+
+  /// عرض خصم من المغسلة — السعر النهائي بيتحسب في السيرفر برضه.
+  final WashOffer? offer;
 
   /// للاختبارات بس — الافتراضي الخدمة الحقيقية.
   final PackageOrderService? orderService;
@@ -99,8 +106,17 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
   CheckoutSession? _session;
   StreamSubscription<String>? _statusSub;
 
-  double get _price =>
+  double get _fullPrice =>
       widget.package.prices.firstWhere((p) => p.size == widget.size).price;
+
+  WashOffer? get _offer =>
+      widget.offer != null &&
+          widget.offer!.isLive &&
+          widget.offer!.appliesTo(widget.package.id)
+      ? widget.offer
+      : null;
+
+  double get _price => _offer?.discountedPrice(_fullPrice) ?? _fullPrice;
 
   String get _amount => '${formatPrice(_price)} ${'carWash.currency'.tr()}';
 
@@ -125,6 +141,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
         branchId: _branchId,
         plate: widget.package.requiresPlate ? _plate.text : null,
         method: _method,
+        offerId: _offer?.id,
       );
       _session = session;
       await _statusSub?.cancel();
@@ -303,6 +320,11 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                   ),
                 ),
                 _Row('packageScreen.validity'.tr(), validityLabel(package)),
+                if (_offer != null)
+                  _Row(
+                    'washOffer.discountRow'.tr(),
+                    '- ${formatPrice(_fullPrice - _price)} ${'carWash.currency'.tr()}',
+                  ),
                 const Divider(color: CUi.line, height: 18),
                 Row(
                   children: [

@@ -6,11 +6,13 @@ import 'package:flutter/material.dart';
 
 import '../../models/car_wash_models.dart';
 import '../../services/car_wash_repository.dart';
+import '../../services/wash_offer_service.dart';
 import '../../widgets/info_tip.dart';
 import 'branch_form_screen.dart';
 import 'package_form_screen.dart';
 import 'scan_card_screen.dart';
 import 'wash_customers_screen.dart';
+import 'wash_offers_screen.dart';
 import 'wash_profile_form_screen.dart';
 import 'wash_ui.dart';
 
@@ -28,6 +30,7 @@ class _MyCarWashScreenState extends State<MyCarWashScreen> {
   late final _profile = _repository.watchProfile(_uid);
   late final _branches = _repository.watchBranches(_uid);
   late final _packages = _repository.watchPackages(_uid);
+  late final _offersEnabled = WashOfferService().watchEnabled(_uid);
 
   void _open(Widget screen) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
@@ -110,6 +113,31 @@ class _MyCarWashScreenState extends State<MyCarWashScreen> {
           ),
           icon: const Icon(Icons.people_alt_outlined, color: WashUi.neon),
           label: Text('washCustomers.title'.tr()),
+        ),
+        // عروض لعملائي: بتظهر بس لو الإدارة فعّلتها للمغسلة دي
+        StreamBuilder<bool>(
+          stream: _offersEnabled,
+          builder: (context, snap) => snap.data != true
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: OutlinedButton.icon(
+                    onPressed: () => _open(const WashOffersScreen()),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(48),
+                      side: const BorderSide(color: Colors.white24),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    icon: const Icon(
+                      Icons.campaign_rounded,
+                      color: WashUi.neon,
+                    ),
+                    label: Text('washOffers.title'.tr()),
+                  ),
+                ),
         ),
         const SizedBox(height: 10),
         Row(

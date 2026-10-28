@@ -257,6 +257,10 @@ class PushNotificationService {
   static Future<void> _showForegroundNotification(RemoteMessage message) async {
     final RemoteNotification? notification = message.notification;
     if (notification == null) return;
+    // iOS بيعرض الإشعار بنفسه والتطبيق مفتوح
+    // (setForegroundNotificationPresentationOptions في main) — لو عرضناه
+    // محلياً كمان يظهر مرتين. أندرويد لا يعرضه، فنعرضه نحن.
+    if (Platform.isIOS) return;
 
     final String? imageUrl =
         notification.android?.imageUrl ?? notification.apple?.imageUrl;

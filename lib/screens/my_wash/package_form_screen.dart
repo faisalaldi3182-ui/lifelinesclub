@@ -54,6 +54,9 @@ class _PackageFormScreenState extends State<PackageFormScreen> {
   late bool _requiresPlate = widget.existing?.requiresPlate ?? false;
   late bool _isActive = widget.existing?.isActive ?? true;
 
+  /// سعر واحد لكل الأحجام ← الكارت ينفع لأي سيارة.
+  late bool _unifiedPrice = widget.existing?.anySize ?? false;
+
   /// حجم السيارة ← خانة السعر (موجود في الخريطة = الحجم متاح في الباقة).
   late final Map<VehicleSize, TextEditingController> _prices = {
     for (final p in widget.existing?.prices ?? const <SizePrice>[])
@@ -92,7 +95,10 @@ class _PackageFormScreenState extends State<PackageFormScreen> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_prices.isEmpty) {
+    final sizes = _unifiedPrice
+        ? const [VehicleSize.any]
+        : VehicleSizeX.carSizes;
+    if (!sizes.any(_prices.containsKey)) {
       WashUi.snack(context, 'carWash.package.sizesRequired'.tr(), error: true);
       return;
     }
@@ -113,7 +119,7 @@ class _PackageFormScreenState extends State<PackageFormScreen> {
         validityValue: int.parse(_validityValue.text.trim()),
         validityUnit: _validityUnit,
         prices: [
-          for (final size in VehicleSize.values)
+          for (final size in sizes)
             if (_prices[size] case final controller?)
               SizePrice(size, double.parse(controller.text.trim())),
         ],
@@ -287,7 +293,32 @@ class _PackageFormScreenState extends State<PackageFormScreen> {
                 title: 'carWash.package.pricesBySize'.tr(),
               ),
             ),
-            for (final size in VehicleSize.values) _buildSizeRow(size),
+            _OptionCard(
+              children: [
+                SwitchListTile(
+                  value: _unifiedPrice,
+                  activeThumbColor: WashUi.neon,
+                  onChanged: (v) => setState(() {
+                    _unifiedPrice = v;
+                    if (v)
+                      _prices.putIfAbsent(
+                        VehicleSize.any,
+                        TextEditingController.new,
+                      );
+                  }),
+                  title: TitleWithInfo(
+                    title: 'carWash.package.unifiedPrice'.tr(),
+                    info: 'carWash.package.unifiedPriceHint'.tr(),
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (_unifiedPrice)
+              _buildSizeRow(VehicleSize.any, fixed: true)
+            else
+              for (final size in VehicleSizeX.carSizes) _buildSizeRow(size),
 
             const SizedBox(height: 12),
             WashSectionTitle('carWash.package.usage'.tr()),
@@ -361,7 +392,7 @@ class _PackageFormScreenState extends State<PackageFormScreen> {
     );
   }
 
-  Widget _buildSizeRow(VehicleSize size) {
+  Widget _buildSizeRow(VehicleSize size, {bool fixed = false}) {
     final controller = _prices[size];
     final enabled = controller != null;
     return Container(
@@ -378,18 +409,21 @@ class _PackageFormScreenState extends State<PackageFormScreen> {
       ),
       child: Row(
         children: [
-          Checkbox(
-            value: enabled,
-            activeColor: WashUi.neon,
-            checkColor: Colors.black,
-            onChanged: (v) => setState(() {
-              if (v == true) {
-                _prices[size] = TextEditingController();
-              } else {
-                _prices.remove(size)?.dispose();
-              }
-            }),
-          ),
+          if (fixed)
+            const SizedBox(width: 12)
+          else
+            Checkbox(
+              value: enabled,
+              activeColor: WashUi.neon,
+              checkColor: Colors.black,
+              onChanged: (v) => setState(() {
+                if (v == true) {
+                  _prices[size] = TextEditingController();
+                } else {
+                  _prices.remove(size)?.dispose();
+                }
+              }),
+            ),
           Expanded(
             child: Text(
               size.labelKey.tr(),

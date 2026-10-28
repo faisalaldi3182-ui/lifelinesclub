@@ -25,6 +25,7 @@ Future<void> showCheckoutSheet(
   required WashPackage package,
   required NearbyWash wash,
   required VehicleSize size,
+  String? plate,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -33,7 +34,12 @@ Future<void> showCheckoutSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (_) => CheckoutSheet(package: package, wash: wash, size: size),
+    builder: (_) => CheckoutSheet(
+      package: package,
+      wash: wash,
+      size: size,
+      initialPlate: plate,
+    ),
   );
 }
 
@@ -60,12 +66,16 @@ class CheckoutSheet extends StatefulWidget {
     required this.package,
     required this.wash,
     required this.size,
+    this.initialPlate,
     this.orderService,
   });
 
   final WashPackage package;
   final NearbyWash wash;
   final VehicleSize size;
+
+  /// لوحة السيارة اللي العميل اختارها من "سياراتي".
+  final String? initialPlate;
 
   /// للاختبارات بس — الافتراضي الخدمة الحقيقية.
   final PackageOrderService? orderService;
@@ -77,7 +87,7 @@ class CheckoutSheet extends StatefulWidget {
 class _CheckoutSheetState extends State<CheckoutSheet> {
   late final _service = widget.orderService ?? PackageOrderService();
   final _formKey = GlobalKey<FormState>();
-  final _plate = TextEditingController();
+  late final _plate = TextEditingController(text: widget.initialPlate);
   late String? _branchId = widget.package.branchScope == BranchScope.single
       ? widget.wash.branches.first.id
       : null;

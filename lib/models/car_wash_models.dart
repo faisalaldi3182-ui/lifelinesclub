@@ -20,10 +20,24 @@ WashStatus parseWashStatus(Object? value) => switch (value) {
 };
 
 /// أحجام السيارات الثابتة — الباقة تحدد سعراً لما تقدمه منها.
-enum VehicleSize { small, sedan, suv, large }
+/// [any] = سعر موحد: الباقة (والكارت) تنفع لأي حجم.
+enum VehicleSize { small, sedan, suv, large, any }
 
 extension VehicleSizeX on VehicleSize {
+  /// الأحجام الحقيقية للسيارة (من غير "كل الأحجام").
+  static const List<VehicleSize> carSizes = [
+    VehicleSize.small,
+    VehicleSize.sedan,
+    VehicleSize.suv,
+    VehicleSize.large,
+  ];
+
   String get key => name;
+
+  /// كارت بالحجم ده ينفع لسيارة بالحجم [car]؟ (نفس الحجم أو أصغر، أو موحد)
+  bool fits(VehicleSize car) =>
+      this == VehicleSize.any ||
+      carSizes.indexOf(car) <= carSizes.indexOf(this);
 
   /// مفتاح الترجمة: `carWash.size.small` ...
   String get labelKey => 'carWash.size.$name';
@@ -198,6 +212,10 @@ class WashPackage {
       languageCode == 'en' && descriptionEn.trim().isNotEmpty
       ? descriptionEn
       : descriptionAr;
+
+  /// سعر موحد لكل الأحجام (من غير اختيار حجم وقت الشراء).
+  bool get anySize =>
+      prices.length == 1 && prices.first.size == VehicleSize.any;
 
   double? get minPrice => prices.isEmpty
       ? null

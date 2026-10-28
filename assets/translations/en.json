@@ -601,20 +601,23 @@
       "scopeSingle": "Valid at one branch",
       "scopeSingleHint": "The customer picks the branch when buying; the card only works there.",
       "scopeSingleOneBranch": "Useful once you have more than one branch.",
-      "requiresPlate": "Tie the card to one car",
-      "requiresPlateHint": "The customer enters the plate number when buying; staff see it when scanning.",
+      "requiresPlate": "Tie the card to one car (plate number)",
+      "requiresPlateHint": "On: the card works for one car only — the customer enters its plate at purchase and staff match it when scanning. Off: it works for any car of the same size or smaller.",
       "active": "Available for sale",
       "activeHint": "When off, customers won't see it. Cards already sold keep working.",
       "washesSummary": "{n} washes",
       "validityDays": "valid {n} days",
       "validityMonths": "valid {n} months",
-      "fromPrice": "from {price} SAR"
+      "fromPrice": "from {price} SAR",
+      "unifiedPrice": "One price for all sizes",
+      "unifiedPriceHint": "A single package price; the card works for any car size. When off, you set a price per size and the card works for the purchased size or smaller."
     },
     "size": {
       "small": "Small (hatchback)",
       "sedan": "Sedan",
       "suv": "SUV",
-      "large": "Large (van / pickup)"
+      "large": "Large (van / pickup)",
+      "any": "All sizes"
     },
     "category": {
       "exterior": "Exterior",
@@ -667,7 +670,8 @@
     "navMyCards": "My packages",
     "navAccount": "Account",
     "myCardsEmptyTitle": "No packages yet",
-    "myCardsEmptyBody": "Packages you buy will show here as cards with your remaining washes and a QR to use at the car wash."
+    "myCardsEmptyBody": "Packages you buy will show here as cards with your remaining washes and a QR to use at the car wash.",
+    "anySizeNote": "This package works for every car size at one price."
   },
   "cards": {
     "title": "My packages",
@@ -727,7 +731,11 @@
     "repeatTitle": "This card was just used",
     "repeatCancel": "Cancel — don't deduct",
     "repeatConfirm": "Yes, it's a new wash",
-    "recentWarning": "A wash was recorded on this card at your car wash {n} min ago. Make sure it isn't the same wash before deducting."
+    "recentWarning": "A wash was recorded on this card at your car wash {n} min ago. Make sure it isn't the same wash before deducting.",
+    "confirmSize": "I checked the car is {size} or smaller",
+    "confirmPlate": "I checked the plate is {plate}",
+    "confirmSizePlate": "I checked the car is {size} with plate {plate}",
+    "confirmInfo": "The card is priced for a specific car size and works for that size or smaller. If the car is bigger, the wash can't be recorded on this card — the customer needs a package for their car's size."
   },
   "checkout": {
     "title": "Confirm purchase",
@@ -953,5 +961,23 @@
     "submit": "Send for review",
     "submitted": "Your details were sent for review",
     "saveError": "Something went wrong, try again."
+  },
+  "vehicles": {
+    "title": "My cars",
+    "menuHint": "Add your cars once, then pick one when buying a package so its size and plate fill in automatically.",
+    "yourCar": "Your car",
+    "add": "Add car",
+    "addTitle": "Add a car",
+    "plate": "Plate number",
+    "plateRequired": "Enter the plate number",
+    "size": "Car size",
+    "sizeRequired": "Choose the car size",
+    "label": "Nickname (optional)",
+    "labelHint": "e.g. Family car",
+    "save": "Save car",
+    "saveError": "Couldn't save the car, try again.",
+    "empty": "No cars yet.\nAdd your cars to pick them quickly when buying packages.",
+    "deleteTitle": "Delete this car?",
+    "notOffered": "size not offered"
   }
 }

@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../widgets/info_tip.dart';
 import '../../models/car_wash_models.dart';
 import '../../services/wash_card_service.dart';
 import '../wallet_screen.dart' show QRScannerScreen;
@@ -27,6 +28,9 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
   final _codeController = TextEditingController();
 
   bool _busy = false;
+
+  /// الموظف أكّد إن العربية من حجم الكارت أو أصغر (ولوحتها مطابقة).
+  bool _carConfirmed = false;
   CardLookup? _lookup;
   String? _branchId;
 
@@ -67,6 +71,7 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
       _error = null;
       _lookup = null;
       _result = null;
+      _carConfirmed = false;
     });
     try {
       final lookup = await _service.lookup(code);
@@ -182,6 +187,7 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
   }
 
   void _reset() => setState(() {
+    _carConfirmed = false;
     _lookup = null;
     _result = null;
     _error = null;
@@ -319,6 +325,11 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
       ],
     );
   }
+
+  /// كارت بحجم محدد أو مربوط بلوحة ← الموظف يأكّد العربية قبل الخصم.
+  /// (كارت "كل الأحجام" من غير لوحة مش محتاج)
+  bool _needsCarCheck(ScannedCard card, VehicleSize? size) =>
+      card.plate != null || (size != null && size != VehicleSize.any);
 
   Widget _buildCard(CardLookup lookup) {
     final card = lookup.card;
@@ -468,7 +479,12 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
               ),
               const Divider(height: 26, color: Colors.white10),
               _Line('scanCard.package'.tr(), packageName),
-              if (size != null) _Line('scanCard.size'.tr(), size.labelKey.tr()),
+              if (size != null)
+                _Line(
+                  'scanCard.size'.tr(),
+                  size.labelKey.tr(),
+                  highlight: true,
+                ),
               if (card.plate != null)
                 _Line('scanCard.plate'.tr(), card.plate!, highlight: true),
               _Line(
@@ -537,17 +553,18 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
             ),
             const SizedBox(height: 16),
           ],
-          if (card.plate != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                'scanCard.checkPlate'.tr(),
-                style: const TextStyle(color: WashUi.warning, fontSize: 13),
-              ),
+          if (_needsCarCheck(card, size))
+            _CarCheck(
+              size: size,
+              plate: card.plate,
+              value: _carConfirmed,
+              onChanged: (v) => setState(() => _carConfirmed = v),
             ),
           ElevatedButton.icon(
             style: WashUi.primaryButton(),
-            onPressed: _busy ? null : _redeem,
+            onPressed: _busy || (_needsCarCheck(card, size) && !_carConfirmed)
+                ? null
+                : _redeem,
             icon: _busy
                 ? const SizedBox(
                     width: 20,
@@ -670,6 +687,65 @@ class _Success extends StatelessWidget {
           label: Text('scanCard.scanAnother'.tr()),
         ),
       ],
+    );
+  }
+}
+
+/// تأكيد العربية: الحجم (أو أصغر) واللوحة — من غيره زرار الخصم مقفول،
+/// فكارت سيدان ما يتخصمش لعربية أكبر.
+class _CarCheck extends StatelessWidget {
+  const _CarCheck({
+    required this.size,
+    required this.plate,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final VehicleSize? size;
+  final String? plate;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final sized = size != null && size != VehicleSize.any;
+    final text = sized && plate != null
+        ? 'scanCard.confirmSizePlate'.tr(
+            namedArgs: {'size': size!.labelKey.tr(), 'plate': plate!},
+          )
+        : sized
+        ? 'scanCard.confirmSize'.tr(namedArgs: {'size': size!.labelKey.tr()})
+        : 'scanCard.confirmPlate'.tr(namedArgs: {'plate': plate ?? ''});
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: WashUi.warning.withValues(alpha: value ? 0.04 : 0.1),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: (value ? WashUi.success : WashUi.warning).withValues(
+            alpha: 0.5,
+          ),
+        ),
+      ),
+      child: CheckboxListTile(
+        value: value,
+        onChanged: (v) => onChanged(v ?? false),
+        controlAffinity: ListTileControlAffinity.leading,
+        activeColor: WashUi.success,
+        checkColor: Colors.black,
+        title: Text(
+          text,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+          ),
+        ),
+        secondary: InfoTip(
+          'scanCard.confirmInfo'.tr(),
+          title: 'scanCard.size'.tr(),
+        ),
+      ),
     );
   }
 }

@@ -1,6 +1,9 @@
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../services/vehicle_service.dart';
+import '../../models/vehicle.dart';
 import '../../models/car_wash_models.dart';
 import '../../services/wash_discovery_service.dart';
 import '../../widgets/guest_gate.dart';
@@ -9,6 +12,8 @@ import 'checkout_sheet.dart';
 import 'customer_ui.dart';
 import 'customer_widgets.dart';
 import 'discover_cards.dart';
+import 'vehicles.dart';
+import 'wallet_card.dart' show SoftNote;
 import 'wash_details_screen.dart';
 
 /// تفاصيل باقة: هيدر بألوان المغسلة، اختيار حجم العربية، ملخص السعر،
@@ -34,6 +39,30 @@ class PackageDetailsScreen extends StatefulWidget {
 class _PackageDetailsScreenState extends State<PackageDetailsScreen> {
   late VehicleSize _size = widget.package.prices.first.size;
 
+  /// السيارة المختارة من "سياراتي" (اختياري) — بتحدد الحجم واللوحة.
+  Vehicle? _vehicle;
+  late final String? _uid = FirebaseAuth.instance.currentUser?.uid;
+  late final Stream<List<Vehicle>>? _vehicles = _uid == null
+      ? null
+      : VehicleService().watch(_uid);
+
+  /// السيارة دي ينفع لها الباقة؟ (سعر موحد أو حجمها متاح)
+  bool _offers(Vehicle v) =>
+      package.anySize || package.prices.any((p) => p.size == v.size);
+
+  void _pickVehicle(Vehicle v) => setState(() {
+    _vehicle = v;
+    if (!package.anySize) _size = v.size;
+  });
+
+  Future<void> _addVehicle() async {
+    if (!ensureSignedIn(context, messageKey: 'guest.buyPackageMessage')) {
+      return;
+    }
+    final v = await showAddVehicleSheet(context);
+    if (v != null && mounted && _offers(v)) _pickVehicle(v);
+  }
+
   WashPackage get package => widget.package;
   NearbyWash get wash => widget.wash;
 
@@ -44,7 +73,13 @@ class _PackageDetailsScreenState extends State<PackageDetailsScreen> {
     if (!ensureSignedIn(context, messageKey: 'guest.buyPackageMessage')) {
       return;
     }
-    showCheckoutSheet(context, package: package, wash: wash, size: _size);
+    showCheckoutSheet(
+      context,
+      package: package,
+      wash: wash,
+      size: _size,
+      plate: _vehicle?.plate,
+    );
   }
 
   void _openWash() {
@@ -96,26 +131,49 @@ class _PackageDetailsScreenState extends State<PackageDetailsScreen> {
                   const SizedBox(height: 20),
                 ],
 
-                // ---------- حجم العربية ----------
-                Text('customer.chooseSize'.tr(), style: CText.section),
-                const SizedBox(height: 10),
-                GridView.count(
-                  crossAxisCount: package.prices.length == 1 ? 1 : 2,
-                  shrinkWrap: true,
-                  padding: EdgeInsets.zero,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: package.prices.length == 1 ? 5.5 : 2.7,
-                  children: [
-                    for (final p in package.prices)
-                      _SizeOption(
-                        price: p,
-                        selected: p.size == _size,
-                        onTap: () => setState(() => _size = p.size),
-                      ),
-                  ],
-                ),
+                // ---------- سيارتك ----------
+                if (_vehicles != null) ...[
+                  _VehiclePicker(
+                    vehicles: _vehicles,
+                    selected: _vehicle,
+                    offers: _offers,
+                    onPick: _pickVehicle,
+                    onAdd: _addVehicle,
+                  ),
+                  const SizedBox(height: 18),
+                ],
+
+                // ---------- حجم السيارة ----------
+                if (package.anySize)
+                  SoftNote(
+                    icon: Icons.all_inclusive_rounded,
+                    text: 'customer.anySizeNote'.tr(),
+                    color: WashUi.neon,
+                  )
+                else ...[
+                  Text('customer.chooseSize'.tr(), style: CText.section),
+                  const SizedBox(height: 10),
+                  GridView.count(
+                    crossAxisCount: package.prices.length == 1 ? 1 : 2,
+                    shrinkWrap: true,
+                    padding: EdgeInsets.zero,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    childAspectRatio: package.prices.length == 1 ? 5.5 : 2.7,
+                    children: [
+                      for (final p in package.prices)
+                        _SizeOption(
+                          price: p,
+                          selected: p.size == _size,
+                          onTap: () => setState(() {
+                            _size = p.size;
+                            if (_vehicle?.size != p.size) _vehicle = null;
+                          }),
+                        ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -538,6 +596,86 @@ class _BuyBar extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "سيارتك": سيارات العميل المسجّلة — اختيار واحدة بيحدد الحجم واللوحة.
+class _VehiclePicker extends StatelessWidget {
+  const _VehiclePicker({
+    required this.vehicles,
+    required this.selected,
+    required this.offers,
+    required this.onPick,
+    required this.onAdd,
+  });
+
+  final Stream<List<Vehicle>> vehicles;
+  final Vehicle? selected;
+  final bool Function(Vehicle) offers;
+  final ValueChanged<Vehicle> onPick;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<Vehicle>>(
+      stream: vehicles,
+      builder: (context, snap) {
+        final list = snap.data ?? const <Vehicle>[];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('vehicles.yourCar'.tr(), style: CText.section),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final v in list)
+                  ChoiceChip(
+                    avatar: Icon(
+                      Icons.directions_car_rounded,
+                      size: 18,
+                      color: selected?.id == v.id ? Colors.black : WashUi.neon,
+                    ),
+                    label: Text(
+                      offers(v)
+                          ? '${v.title} • ${v.size.labelKey.tr()}'
+                          : '${v.title} • ${'vehicles.notOffered'.tr()}',
+                    ),
+                    selected: selected?.id == v.id,
+                    onSelected: offers(v) ? (_) => onPick(v) : null,
+                    selectedColor: WashUi.neon,
+                    backgroundColor: WashUi.field,
+                    disabledColor: WashUi.field.withValues(alpha: 0.5),
+                    labelStyle: TextStyle(
+                      color: selected?.id == v.id
+                          ? Colors.black
+                          : offers(v)
+                          ? Colors.white
+                          : WashUi.dim,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    side: BorderSide.none,
+                    showCheckmark: false,
+                  ),
+                ActionChip(
+                  avatar: const Icon(
+                    Icons.add_rounded,
+                    size: 18,
+                    color: WashUi.neon,
+                  ),
+                  label: Text('vehicles.add'.tr()),
+                  onPressed: onAdd,
+                  backgroundColor: WashUi.field,
+                  labelStyle: const TextStyle(color: Colors.white),
+                  side: BorderSide.none,
+                ),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }

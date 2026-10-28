@@ -766,7 +766,8 @@
       "card": "mada, Visa, Mastercard",
       "tabby": "Split into 4 interest-free payments",
       "tamara": "Pay later or in interest-free installments"
-    }
+    },
+    "secure": "Secure payment"
   },
   "discover": {
     "goodMorning": "Good morning",

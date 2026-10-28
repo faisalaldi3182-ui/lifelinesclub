@@ -28,6 +28,6 @@ void main() {
       locale: const Locale('ar', 'SA'),
     );
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.textContaining('مش متاح'), findsOneWidget);
+    expect(find.textContaining('غير متاح'), findsOneWidget);
   });
 }

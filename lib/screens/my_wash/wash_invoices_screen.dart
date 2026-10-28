@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/invoice_pdf.dart' show invoiceDate;
 import '../../models/invoice.dart';
 import '../../services/invoice_service.dart';
+import '../../widgets/info_tip.dart';
 import '../invoices/invoice_screen.dart';
 import 'wash_ui.dart';
 
@@ -206,13 +207,16 @@ class _Summary extends StatelessWidget {
                 (sales ? 'washInvoices.outputVat' : 'washInvoices.inputVat')
                     .tr(),
               ),
+              InfoTip(
+                (sales ? 'washInvoices.salesHint' : 'washInvoices.platformHint')
+                    .tr(),
+                title:
+                    (sales
+                            ? 'washInvoices.tabSales'
+                            : 'washInvoices.tabPlatform')
+                        .tr(),
+              ),
             ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            (sales ? 'washInvoices.salesHint' : 'washInvoices.platformHint')
-                .tr(),
-            style: const TextStyle(color: WashUi.dim, fontSize: 11.5),
           ),
         ],
       ),

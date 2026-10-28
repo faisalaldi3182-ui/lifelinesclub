@@ -164,12 +164,6 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                     color: Colors.white,
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'completeProfile.subtitle'.tr(),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: textDim),
-                ),
                 const SizedBox(height: 28),
 
                 // نوع الحساب

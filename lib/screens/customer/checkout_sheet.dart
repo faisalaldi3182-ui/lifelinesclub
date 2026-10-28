@@ -11,6 +11,7 @@ import '../../models/wash_card.dart';
 import '../../services/package_order_service.dart';
 import '../../services/wash_card_service.dart';
 import '../../services/wash_discovery_service.dart';
+import '../../widgets/info_tip.dart';
 import '../my_wash/wash_ui.dart';
 import 'customer_ui.dart';
 import 'customer_widgets.dart';
@@ -311,20 +312,21 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
               isExpanded: true,
               dropdownColor: WashUi.card,
               style: const TextStyle(color: Colors.white),
-              decoration: WashUi.input(
-                'checkout.branch'.tr(),
-                icon: Icons.store_mall_directory_outlined,
-              ),
+              decoration:
+                  WashUi.input(
+                    'checkout.branch'.tr(),
+                    icon: Icons.store_mall_directory_outlined,
+                  ).copyWith(
+                    suffixIcon: InfoTip(
+                      'checkout.branchHint'.tr(),
+                      title: 'checkout.branch'.tr(),
+                    ),
+                  ),
               items: [
                 for (final b in wash.branches)
                   DropdownMenuItem(value: b.id, child: Text(b.name)),
               ],
               onChanged: (v) => setState(() => _branchId = v),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'checkout.branchHint'.tr(),
-              style: const TextStyle(color: WashUi.dim, fontSize: 12),
             ),
           ],
           if (package.requiresPlate) ...[
@@ -334,19 +336,20 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
               textCapitalization: TextCapitalization.characters,
               inputFormatters: [LengthLimitingTextInputFormatter(20)],
               style: const TextStyle(color: Colors.white),
-              decoration: WashUi.input(
-                'checkout.plate'.tr(),
-                hint: 'ABC 1234',
-                icon: Icons.pin_outlined,
-              ),
+              decoration:
+                  WashUi.input(
+                    'checkout.plate'.tr(),
+                    hint: 'ABC 1234',
+                    icon: Icons.pin_outlined,
+                  ).copyWith(
+                    suffixIcon: InfoTip(
+                      'checkout.plateHint'.tr(),
+                      title: 'checkout.plate'.tr(),
+                    ),
+                  ),
               validator: (v) => (v == null || v.trim().isEmpty)
                   ? 'checkout.plateRequired'.tr()
                   : null,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'checkout.plateHint'.tr(),
-              style: const TextStyle(color: WashUi.dim, fontSize: 12),
             ),
           ],
 
@@ -373,12 +376,11 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                 color: WashUi.dim,
               ),
               const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  'checkout.secureNote'.tr(),
-                  textAlign: TextAlign.center,
-                  style: CText.micro,
-                ),
+              Text('checkout.secure'.tr(), style: CText.micro),
+              InfoTip(
+                'checkout.secureNote'.tr(),
+                title: 'checkout.secure'.tr(),
+                size: 15,
               ),
             ],
           ),

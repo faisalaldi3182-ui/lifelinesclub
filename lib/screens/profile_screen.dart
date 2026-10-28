@@ -12,6 +12,7 @@ import '../widgets/delete_account_flow.dart';
 import '../core/home_layout.dart';
 import '../widgets/loyalty_title_badge.dart';
 import '../core/contact_info.dart';
+import '../widgets/info_tip.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String userName;
@@ -681,24 +682,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
               size: 22,
             ),
           ),
-          title: Text(
-            title,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 14.5,
-              color: isLogout ? Colors.redAccent : Colors.white,
-            ),
-          ),
-          subtitle: subtitle.isNotEmpty
-              ? Text(
-                  subtitle,
+          title: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  title,
                   style: TextStyle(
-                    color: textDim,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14.5,
+                    color: isLogout ? Colors.redAccent : Colors.white,
                   ),
-                )
-              : null,
+                ),
+              ),
+              if (subtitle.isNotEmpty)
+                InfoTip(subtitle, title: title, size: 16),
+            ],
+          ),
           trailing: isLogout
               ? null
               : Icon(

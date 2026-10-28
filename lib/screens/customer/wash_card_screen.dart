@@ -9,6 +9,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../models/wash_card.dart';
 import '../../services/wash_card_service.dart';
+import '../../widgets/info_tip.dart';
 import '../my_wash/wash_ui.dart';
 import 'customer_ui.dart';
 import 'wallet_card.dart';
@@ -148,16 +149,15 @@ class _WashCardScreenState extends State<WashCardScreen> {
                           color: WashUi.dim,
                           size: 16,
                         ),
+                        InfoTip(
+                          'cards.codeHint'.tr(),
+                          title: card.displayCode,
+                          size: 16,
+                        ),
                       ],
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'cards.codeHint'.tr(),
-                textAlign: TextAlign.center,
-                style: CText.micro,
               ),
             ],
           ),

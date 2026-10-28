@@ -24,7 +24,7 @@ void main() {
     );
 
     expect(find.text('صاحب مغسلة'), findsOneWidget);
-    expect(find.text('عميل — عاوز أغسل عربيتي'), findsOneWidget);
+    expect(find.text('عميل — أرغب في غسيل سيارتي'), findsOneWidget);
     // No type picked yet → generic name label
     expect(find.text('الاسم'), findsOneWidget);
 
@@ -32,7 +32,7 @@ void main() {
     await tester.pump();
     expect(find.text('اسم المغسلة أو المنشأة'), findsOneWidget);
 
-    await tester.tap(find.text('عميل — عاوز أغسل عربيتي'));
+    await tester.tap(find.text('عميل — أرغب في غسيل سيارتي'));
     await tester.pump();
     expect(find.text('الاسم بالكامل'), findsOneWidget);
   });

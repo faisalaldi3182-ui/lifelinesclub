@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../widgets/info_tip.dart';
 import 'wash_ui.dart';
 
 /// اختيار موقع على الخريطة: الدبوس ثابت في النص، والمستخدم يحرّك الخريطة
@@ -103,18 +104,17 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
           ),
           Positioned(
             top: 16,
-            left: 16,
             right: 16,
             child: Container(
-              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: WashUi.card.withValues(alpha: 0.95),
-                borderRadius: BorderRadius.circular(14),
+                shape: BoxShape.circle,
               ),
-              child: Text(
+              child: InfoTip(
                 'carWash.location.hint'.tr(),
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                title: 'carWash.location.title'.tr(),
+                size: 22,
+                color: Colors.white,
               ),
             ),
           ),

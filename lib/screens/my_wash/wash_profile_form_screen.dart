@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../models/car_wash_models.dart';
 import '../../services/car_wash_repository.dart';
+import '../../widgets/info_tip.dart';
 import 'wash_ui.dart';
 
 /// إنشاء/تعديل بروفايل المغسلة العام: الاسم، التليفون، الوصف، اللوجو والغلاف.
@@ -205,10 +206,12 @@ class _WashProfileFormScreenState extends State<WashProfileFormScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              'carWash.profile.imagesHint'.tr(),
-              style: const TextStyle(color: WashUi.dim, fontSize: 12),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: InfoTip(
+                'carWash.profile.imagesHint'.tr(),
+                title: 'carWash.profile.cover'.tr(),
+              ),
             ),
             const SizedBox(height: 20),
             TextFormField(

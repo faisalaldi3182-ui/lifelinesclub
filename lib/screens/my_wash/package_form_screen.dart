@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../models/car_wash_models.dart';
 import '../../services/car_wash_repository.dart';
+import '../../widgets/info_tip.dart';
 import 'wash_ui.dart';
 
 /// إضافة/تعديل باقة: عدد الغسلات + الصلاحية + سعر لكل حجم سيارة + هل
@@ -213,7 +214,13 @@ class _PackageFormScreenState extends State<PackageFormScreen> {
             ),
 
             const SizedBox(height: 12),
-            WashSectionTitle('carWash.package.washesAndValidity'.tr()),
+            WashSectionTitle(
+              'carWash.package.washesAndValidity'.tr(),
+              action: InfoTip(
+                'carWash.package.validityHint'.tr(),
+                title: 'carWash.package.validity'.tr(),
+              ),
+            ),
             TextFormField(
               controller: _washesCount,
               keyboardType: TextInputType.number,
@@ -271,19 +278,15 @@ class _PackageFormScreenState extends State<PackageFormScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              'carWash.package.validityHint'.tr(),
-              style: const TextStyle(color: WashUi.dim, fontSize: 12),
-            ),
 
             const SizedBox(height: 12),
-            WashSectionTitle('carWash.package.pricesBySize'.tr()),
-            Text(
-              'carWash.package.pricesHint'.tr(),
-              style: const TextStyle(color: WashUi.dim, fontSize: 12),
+            WashSectionTitle(
+              'carWash.package.pricesBySize'.tr(),
+              action: InfoTip(
+                'carWash.package.pricesHint'.tr(),
+                title: 'carWash.package.pricesBySize'.tr(),
+              ),
             ),
-            const SizedBox(height: 10),
             for (final size in VehicleSize.values) _buildSizeRow(size),
 
             const SizedBox(height: 12),
@@ -321,13 +324,10 @@ class _PackageFormScreenState extends State<PackageFormScreen> {
                   value: _requiresPlate,
                   activeThumbColor: WashUi.neon,
                   onChanged: (v) => setState(() => _requiresPlate = v),
-                  title: Text(
-                    'carWash.package.requiresPlate'.tr(),
+                  title: TitleWithInfo(
+                    title: 'carWash.package.requiresPlate'.tr(),
+                    info: 'carWash.package.requiresPlateHint'.tr(),
                     style: const TextStyle(color: Colors.white),
-                  ),
-                  subtitle: Text(
-                    'carWash.package.requiresPlateHint'.tr(),
-                    style: const TextStyle(color: WashUi.dim, fontSize: 12),
                   ),
                 ),
                 const Divider(height: 1, color: Colors.white10),
@@ -335,13 +335,10 @@ class _PackageFormScreenState extends State<PackageFormScreen> {
                   value: _isActive,
                   activeThumbColor: WashUi.neon,
                   onChanged: (v) => setState(() => _isActive = v),
-                  title: Text(
-                    'carWash.package.active'.tr(),
+                  title: TitleWithInfo(
+                    title: 'carWash.package.active'.tr(),
+                    info: 'carWash.package.activeHint'.tr(),
                     style: const TextStyle(color: Colors.white),
-                  ),
-                  subtitle: Text(
-                    'carWash.package.activeHint'.tr(),
-                    style: const TextStyle(color: WashUi.dim, fontSize: 12),
                   ),
                 ),
               ],
@@ -356,10 +353,10 @@ class _PackageFormScreenState extends State<PackageFormScreen> {
     return RadioListTile<BranchScope>(
       value: value,
       activeColor: WashUi.neon,
-      title: Text(title, style: const TextStyle(color: Colors.white)),
-      subtitle: Text(
-        subtitle,
-        style: const TextStyle(color: WashUi.dim, fontSize: 12),
+      title: TitleWithInfo(
+        title: title,
+        info: subtitle,
+        style: const TextStyle(color: Colors.white),
       ),
     );
   }

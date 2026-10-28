@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../models/car_wash_models.dart';
 import '../../services/car_wash_repository.dart';
+import '../../widgets/info_tip.dart';
 import 'location_picker_screen.dart';
 import 'wash_ui.dart';
 
@@ -333,13 +334,10 @@ class _BranchFormScreenState extends State<BranchFormScreen> {
                 value: _isActive,
                 activeThumbColor: WashUi.neon,
                 onChanged: (v) => setState(() => _isActive = v),
-                title: Text(
-                  'carWash.branch.active'.tr(),
+                title: TitleWithInfo(
+                  title: 'carWash.branch.active'.tr(),
+                  info: 'carWash.branch.activeHint'.tr(),
                   style: const TextStyle(color: Colors.white),
-                ),
-                subtitle: Text(
-                  'carWash.branch.activeHint'.tr(),
-                  style: const TextStyle(color: WashUi.dim, fontSize: 12),
                 ),
               ),
             ),

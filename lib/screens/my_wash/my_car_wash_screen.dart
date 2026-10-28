@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/car_wash_models.dart';
 import '../../services/car_wash_repository.dart';
+import '../../widgets/info_tip.dart';
 import 'branch_form_screen.dart';
 import 'package_form_screen.dart';
 import 'scan_card_screen.dart';
@@ -158,18 +159,15 @@ class _MyCarWashScreenState extends State<MyCarWashScreen> {
               profile.isOpen ? Icons.storefront_rounded : Icons.store_outlined,
               color: profile.isOpen ? WashUi.success : WashUi.dim,
             ),
-            title: Text(
-              profile.isOpen
+            title: TitleWithInfo(
+              title: profile.isOpen
                   ? 'carWash.openNow'.tr()
                   : 'carWash.closedNow'.tr(),
+              info: 'carWash.openHint'.tr(),
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.bold,
               ),
-            ),
-            subtitle: Text(
-              'carWash.openHint'.tr(),
-              style: const TextStyle(color: WashUi.dim, fontSize: 12),
             ),
           ),
         ),
@@ -375,30 +373,16 @@ class _StatusBanner extends StatelessWidget {
         border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, color: color),
           const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(color: color, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  body,
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 12.5,
-                    height: 1.5,
-                  ),
-                ),
-              ],
+            child: Text(
+              title,
+              style: TextStyle(color: color, fontWeight: FontWeight.bold),
             ),
           ),
+          InfoTip(body, title: title, color: color),
         ],
       ),
     );
@@ -598,20 +582,25 @@ class _Onboarding extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            Text(
-              'carWash.onboardingTitle'.tr(),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'carWash.onboardingBody'.tr(),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: WashUi.dim, height: 1.6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    'carWash.onboardingTitle'.tr(),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                InfoTip(
+                  'carWash.onboardingBody'.tr(),
+                  title: 'carWash.onboardingTitle'.tr(),
+                ),
+              ],
             ),
             const SizedBox(height: 24),
             ElevatedButton(

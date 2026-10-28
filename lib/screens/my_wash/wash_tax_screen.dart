@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/invoice.dart';
 import '../../services/invoice_service.dart';
+import '../../widgets/info_tip.dart';
 import 'wash_ui.dart';
 
 /// البيانات الضريبية للمغسلة: فواتير البيع لعملائها بتطلع باسمها من
@@ -131,7 +132,18 @@ class _WashTaxScreenState extends State<WashTaxScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: WashUi.bg,
-      appBar: WashUi.appBar('washTax.title'.tr()),
+      appBar: WashUi.appBar(
+        'washTax.title'.tr(),
+        actions: [
+          InfoTip(
+            'washTax.intro'.tr(),
+            title: 'washTax.title'.tr(),
+            size: 22,
+            color: Colors.white,
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       bottomNavigationBar: WashSaveBar(
         label: 'washTax.submit'.tr(),
         saving: _saving,
@@ -187,11 +199,6 @@ class _WashTaxScreenState extends State<WashTaxScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  'washTax.intro'.tr(),
-                  style: const TextStyle(color: WashUi.dim, height: 1.6),
-                ),
                 const SizedBox(height: 16),
                 _field(
                   'legal_name',
@@ -204,16 +211,13 @@ class _WashTaxScreenState extends State<WashTaxScreen> {
                   activeThumbColor: WashUi.neon,
                   value: _registered,
                   onChanged: (v) => setState(() => _registered = v),
-                  title: Text(
-                    'washTax.registered'.tr(),
+                  title: TitleWithInfo(
+                    title: 'washTax.registered'.tr(),
+                    info: [
+                      'washTax.registeredHint'.tr(),
+                      'washTax.notRegisteredHint'.tr(),
+                    ].join('\n\n'),
                     style: const TextStyle(color: Colors.white),
-                  ),
-                  subtitle: Text(
-                    (_registered
-                            ? 'washTax.registeredHint'
-                            : 'washTax.notRegisteredHint')
-                        .tr(),
-                    style: const TextStyle(color: WashUi.dim, fontSize: 12),
                   ),
                 ),
                 const SizedBox(height: 8),

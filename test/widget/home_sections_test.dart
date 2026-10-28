@@ -69,7 +69,7 @@ void main() {
       );
 
       // Any RenderFlex overflow would already have failed the test above.
-      expect(find.text('حياك الله، يا هلا بك 👋'), findsOneWidget);
+      expect(find.text('أهلاً بك 👋'), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.qr_code_scanner));
       await tester.tap(find.text('اطلب لمغسلتك'));
@@ -78,7 +78,7 @@ void main() {
       expect(productTaps, 1);
       expect(supportTaps, 1);
       expect(find.text('تحتاج مساعدة؟'), findsOneWidget);
-      expect(find.text('تواصل معنا واتساب لخدمتك'), findsOneWidget);
+      expect(find.text('تواصل معنا عبر واتساب'), findsOneWidget);
     },
   );
 }

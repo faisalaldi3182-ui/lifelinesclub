@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../services/wash_card_service.dart';
+import '../../widgets/info_tip.dart';
 import '../my_wash/wash_ui.dart';
 import '../wallet_screen.dart' show QRScannerScreen;
 import 'customer_ui.dart';
@@ -115,11 +116,11 @@ class _CouponSheetState extends State<_CouponSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'coupon.title'.tr(),
+                        TitleWithInfo(
+                          title: 'coupon.title'.tr(),
+                          info: 'coupon.subtitle'.tr(),
                           style: CText.section.copyWith(fontSize: 17),
                         ),
-                        Text('coupon.subtitle'.tr(), style: CText.caption),
                       ],
                     ),
                   ),

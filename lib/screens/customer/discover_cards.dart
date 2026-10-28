@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/car_wash_models.dart';
 import '../../services/wash_discovery_service.dart';
+import '../../widgets/info_tip.dart';
 import '../my_wash/wash_ui.dart';
 import 'customer_ui.dart';
 import 'customer_widgets.dart';
@@ -33,13 +34,13 @@ class DiscoverSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: CText.section),
-                if (subtitle != null) Text(subtitle!, style: CText.caption),
-              ],
-            ),
+            child: subtitle == null
+                ? Text(title, style: CText.section)
+                : TitleWithInfo(
+                    title: title,
+                    info: subtitle!,
+                    style: CText.section,
+                  ),
           ),
           if (onSeeAll != null)
             TextButton(

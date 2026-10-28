@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../models/car_wash_models.dart';
 import '../../models/wash_card.dart';
 import '../../models/wash_offer.dart';
+import '../../widgets/offer_widgets.dart' show offerGiftOf;
 import '../../services/package_order_service.dart';
 import '../../services/wash_card_service.dart';
 import '../../services/wash_discovery_service.dart';
@@ -112,7 +113,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
   WashOffer? get _offer =>
       widget.offer != null &&
           widget.offer!.isLive &&
-          widget.offer!.appliesTo(widget.package.id)
+          widget.offer!.appliesTo(widget.package.id, size: widget.size.key)
       ? widget.offer
       : null;
 
@@ -320,7 +321,9 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                   ),
                 ),
                 _Row('packageScreen.validity'.tr(), validityLabel(package)),
-                if (_offer != null)
+                if (_offer?.isBonus == true)
+                  _Row('washOffer.bonusRow'.tr(), offerGiftOf(_offer!)),
+                if (_offer?.isDiscount == true)
                   _Row(
                     'washOffer.discountRow'.tr(),
                     '- ${formatPrice(_fullPrice - _price)} ${'carWash.currency'.tr()}',

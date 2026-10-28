@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../models/car_wash_models.dart';
 import '../../services/car_wash_repository.dart';
 import '../../services/wash_offer_service.dart';
+import '../../models/wash_offer.dart' show OffersAccess;
 import '../../widgets/info_tip.dart';
 import 'branch_form_screen.dart';
 import 'package_form_screen.dart';
@@ -30,7 +31,9 @@ class _MyCarWashScreenState extends State<MyCarWashScreen> {
   late final _profile = _repository.watchProfile(_uid);
   late final _branches = _repository.watchBranches(_uid);
   late final _packages = _repository.watchPackages(_uid);
-  late final _offersEnabled = WashOfferService().watchEnabled(_uid);
+
+  /// "عروض لعملائي": الإدارة فاتحة الموديول للمغسلة دي ومفعّلاه لها؟
+  late final _offersAccess = WashOfferService().access();
 
   void _open(Widget screen) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
@@ -115,9 +118,9 @@ class _MyCarWashScreenState extends State<MyCarWashScreen> {
           label: Text('washCustomers.title'.tr()),
         ),
         // عروض لعملائي: بتظهر بس لو الإدارة فعّلتها للمغسلة دي
-        StreamBuilder<bool>(
-          stream: _offersEnabled,
-          builder: (context, snap) => snap.data != true
+        FutureBuilder<OffersAccess>(
+          future: _offersAccess,
+          builder: (context, snap) => snap.data?.wash != true
               ? const SizedBox.shrink()
               : Padding(
                   padding: const EdgeInsets.only(top: 10),

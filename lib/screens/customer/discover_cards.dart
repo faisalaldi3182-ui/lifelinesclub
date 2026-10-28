@@ -5,6 +5,7 @@ import '../../models/car_wash_models.dart';
 import '../../services/wash_discovery_service.dart';
 import '../../widgets/info_tip.dart';
 import '../my_wash/wash_ui.dart';
+import '../../widgets/offer_widgets.dart' show OfferPackageBadge;
 import 'customer_ui.dart';
 import 'customer_widgets.dart';
 
@@ -226,6 +227,10 @@ class PackageTile extends StatelessWidget {
                             'carWash.category.${package.category.name}'.tr(),
                             validityLabel(package),
                           ], style: CText.micro),
+                          OfferPackageBadge(
+                            washId: wash.wash.id,
+                            packageId: package.id,
+                          ),
                         ],
                       ),
                     ),

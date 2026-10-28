@@ -12,7 +12,9 @@ import '../../widgets/guest_gate.dart';
 import '../my_wash/wash_ui.dart';
 import '../notifications_screen.dart';
 import 'browse_screens.dart';
+import '../../services/wash_offer_service.dart' show OfferBook;
 import 'customer_ui.dart';
+import 'offer_screens.dart' show LiveOfferBanner;
 import 'customer_widgets.dart';
 import 'discover_cards.dart';
 import 'package_details_screen.dart';
@@ -45,6 +47,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   void initState() {
     super.initState();
     _load(askLocation: true);
+    // عروض المغاسل للعميل (لو الموديول ظاهر له): بانر + شارات على الباقات
+    if (!_isGuest) OfferBook.start();
   }
 
   @override
@@ -157,6 +161,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           slivers: [
             SliverToBoxAdapter(child: _buildHeader()),
             SliverToBoxAdapter(child: _buildSearch()),
+            if (query.isEmpty && !_isGuest)
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(CUi.gutter, 16, CUi.gutter, 0),
+                  child: LiveOfferBanner(),
+                ),
+              ),
             if (query.isEmpty)
               SliverToBoxAdapter(
                 child: Padding(

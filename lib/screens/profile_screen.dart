@@ -8,6 +8,8 @@ import 'agents_screen.dart';
 import 'wallet_screen.dart';
 import 'static_info_screen.dart';
 import 'customer/offer_screens.dart';
+import '../models/wash_offer.dart' show OffersAccess;
+import '../services/wash_offer_service.dart';
 import 'customer/vehicles.dart';
 import '../services/account_service.dart';
 import '../widgets/delete_account_flow.dart';
@@ -58,6 +60,10 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   /// عميل مغاسل (B2C): لا محفظة ولا طلبات جملة ولا موزعين — دي للمغاسل.
   bool get _isCustomer => widget.userRole == 'customer';
+
+  late final Future<OffersAccess> _offersAccess = _isCustomer
+      ? WashOfferService().access()
+      : Future.value(OffersAccess.none);
 
   // ==========================================
   // ألوان التصميم المطابقة (Dark Neon)
@@ -421,15 +427,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   MaterialPageRoute(builder: (_) => const MyVehiclesScreen()),
                 ),
               ),
+            // "عروضي": بيظهر بس لما الإدارة تفتح الموديول للعميل ده
             if (_isCustomer)
-              _buildProfileOption(
-                Icons.local_offer_rounded,
-                'washOffer.myTitle'.tr(),
-                'washOffer.menuHint'.tr(),
-                () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const MyOffersScreen()),
-                ),
+              FutureBuilder<OffersAccess>(
+                future: _offersAccess,
+                builder: (context, snap) => snap.data?.customer != true
+                    ? const SizedBox.shrink()
+                    : _buildProfileOption(
+                        Icons.local_offer_rounded,
+                        'washOffer.myTitle'.tr(),
+                        'washOffer.menuHint'.tr(),
+                        () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const MyOffersScreen(),
+                          ),
+                        ),
+                      ),
               ),
             if (!_isCustomer)
               _buildProfileOption(

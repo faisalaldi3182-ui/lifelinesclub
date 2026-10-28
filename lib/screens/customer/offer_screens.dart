@@ -2,9 +2,11 @@ import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../models/car_wash_models.dart';
 import '../../models/wash_offer.dart';
 import '../../services/wash_discovery_service.dart';
 import '../../services/wash_offer_service.dart';
+import '../../widgets/offer_widgets.dart';
 import '../my_wash/wash_ui.dart';
 import 'customer_ui.dart';
 import 'customer_widgets.dart';
@@ -12,25 +14,60 @@ import 'discover_cards.dart' show WashesBadge;
 import 'package_details_screen.dart';
 import 'wallet_card.dart' show SoftNote;
 
-/// "الخصم": 20% أو 50 ر.س.
-String offerDiscountLabel(WashOffer offer) {
-  final value = offer.discountValue ?? 0;
-  return offer.discountKind == 'percent'
-      ? '${formatPrice(value)}%'
-      : '${formatPrice(value)} ${'carWash.currency'.tr()}';
+String _statusLabel(WashOffer offer) {
+  if (offer.isStopped) return 'washOffer.stopped'.tr();
+  if (offer.soldOut) return 'washOffer.soldOut'.tr();
+  if (offer.isExpired) return 'washOffer.expired'.tr();
+  return '';
 }
 
-String _expiryLabel(BuildContext context, WashOffer offer) {
-  if (offer.isStopped) return 'washOffer.stopped'.tr();
-  if (offer.isExpired || offer.expiresAt == null)
-    return 'washOffer.expired'.tr();
-  return 'washOffer.validUntil'.tr(
-    namedArgs: {
-      'date': DateFormat.yMMMd(
-        context.locale.languageCode,
-      ).format(offer.expiresAt!.toLocal()),
-    },
-  );
+/// بانر "عرض لك" في رئيسية العميل — أحسن عرض ساري وصله.
+class LiveOfferBanner extends StatelessWidget {
+  const LiveOfferBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<List<WashOffer>>(
+      valueListenable: OfferBook.live,
+      builder: (context, offers, _) {
+        if (offers.isEmpty) return const SizedBox.shrink();
+        final offer = offers.first;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: OfferCard.of(
+            offer,
+            badge: offers.length > 1
+                ? 'washOffer.moreOffers'.tr(
+                    namedArgs: {'n': '${offers.length}'},
+                  )
+                : 'washOffer.forYou'.tr(),
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: OfferTemplate.of(offer.template).accent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'washOffer.use'.tr(),
+                style: const TextStyle(
+                  color: Colors.black,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => offers.length > 1
+                    ? const MyOffersScreen()
+                    : OfferScreen(offerId: offer.id),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// "عروضي": العروض اللي وصلت للعميل من المغاسل اللي اشترك فيها.
@@ -81,15 +118,23 @@ class _MyOffersScreenState extends State<MyOffersScreen> {
           return ListView.separated(
             padding: const EdgeInsets.all(CUi.gutter),
             itemCount: list.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (context, i) => _OfferTile(
-              offer: list[i],
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => OfferScreen(offerId: list[i].id),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            itemBuilder: (context, i) {
+              final o = list[i];
+              final status = _statusLabel(o);
+              return Opacity(
+                opacity: o.isLive ? 1 : 0.5,
+                child: OfferCard.of(
+                  o,
+                  badge: status.isEmpty ? null : status,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => OfferScreen(offerId: o.id),
+                    ),
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           );
         },
       ),
@@ -97,88 +142,8 @@ class _MyOffersScreenState extends State<MyOffersScreen> {
   }
 }
 
-class _OfferTile extends StatelessWidget {
-  const _OfferTile({required this.offer, required this.onTap});
-
-  final WashOffer offer;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final live = offer.isLive;
-    return Opacity(
-      opacity: live ? 1 : 0.55,
-      child: Material(
-        color: WashUi.card,
-        shape: CUi.shape(border: live && offer.isDiscount ? WashUi.neon : null),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                WashLogo(
-                  url: offer.washLogoUrl,
-                  name: offer.washName,
-                  size: 44,
-                  circle: true,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(offer.washName, style: CText.micro),
-                      Text(
-                        offer.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: CText.title,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(_expiryLabel(context, offer), style: CText.caption),
-                    ],
-                  ),
-                ),
-                if (offer.isDiscount)
-                  _DiscountBadge(label: offerDiscountLabel(offer)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DiscountBadge extends StatelessWidget {
-  const _DiscountBadge({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: WashUi.neon,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        'washOffer.off'.tr(namedArgs: {'value': label}),
-        style: const TextStyle(
-          color: Colors.black,
-          fontWeight: FontWeight.w800,
-          fontSize: 13,
-        ),
-      ),
-    );
-  }
-}
-
-/// عرض واحد (من الإشعار أو من "عروضي"): نص المغسلة + الباقات بعد الخصم
-/// + إيقاف عروض المغسلة دي.
+/// صفحة العرض: غلاف القالب، الرقم الكبير، عدّاد، الباقات المشمولة،
+/// وإيقاف عروض المغسلة / الإبلاغ.
 class OfferScreen extends StatefulWidget {
   const OfferScreen({super.key, required this.offerId});
 
@@ -192,15 +157,14 @@ class _OfferScreenState extends State<OfferScreen> {
   final _service = WashOfferService();
   final String _uid = FirebaseAuth.instance.currentUser!.uid;
   late final _offer = _service.watchOffer(widget.offerId);
+  late final Future<bool> _used = _service.usedByMe(widget.offerId, _uid);
   Future<NearbyWash?>? _wash;
-  Future<bool>? _used;
   Stream<bool>? _muted;
 
   @override
   void initState() {
     super.initState();
     _service.markOpened(widget.offerId, _uid);
-    _used = _service.usedByMe(widget.offerId, _uid);
   }
 
   void _ensureLoaded(WashOffer offer) {
@@ -218,116 +182,176 @@ class _OfferScreenState extends State<OfferScreen> {
         );
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         WashUi.snack(context, 'washOffer.saveError'.tr(), error: true);
+      }
     }
+  }
+
+  Future<void> _report(WashOffer offer) async {
+    final reasons = [
+      'washOffer.reportSpam'.tr(),
+      'washOffer.reportMisleading'.tr(),
+      'washOffer.reportOffensive'.tr(),
+    ];
+    final reason = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: WashUi.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('washOffer.reportTitle'.tr(), style: CText.section),
+            ),
+            for (final r in reasons)
+              ListTile(
+                title: Text(r, style: const TextStyle(color: Colors.white)),
+                onTap: () => Navigator.pop(context, r),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (reason == null) return;
+    try {
+      await _service.report(offer.id, _uid, reason);
+    } catch (_) {
+      // بلّغ قبل كده — القواعد بتمنع التكرار
+    }
+    if (mounted) WashUi.snack(context, 'washOffer.reportDone'.tr());
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: WashUi.bg,
-      appBar: CUi.appBar(context, 'washOffer.title'.tr()),
       body: StreamBuilder<WashOffer?>(
         stream: _offer,
         builder: (context, snap) {
-          if (snap.hasError) {
-            return Center(
-              child: Text('washOffer.unavailable'.tr(), style: CText.body),
-            );
-          }
           if (!snap.hasData &&
+              !snap.hasError &&
               snap.connectionState == ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(color: WashUi.neon),
             );
           }
           final offer = snap.data;
-          if (offer == null) {
-            return Center(
-              child: Text('washOffer.unavailable'.tr(), style: CText.body),
+          if (snap.hasError || offer == null) {
+            return Scaffold(
+              backgroundColor: WashUi.bg,
+              appBar: CUi.appBar(context, 'washOffer.title'.tr()),
+              body: Center(
+                child: Text('washOffer.unavailable'.tr(), style: CText.body),
+              ),
             );
           }
           _ensureLoaded(offer);
+          final template = OfferTemplate.of(offer.template);
+          final status = _statusLabel(offer);
           return ListView(
-            padding: const EdgeInsets.all(CUi.gutter),
+            padding: EdgeInsets.zero,
             children: [
-              Row(
-                children: [
-                  WashLogo(
-                    url: offer.washLogoUrl,
-                    name: offer.washName,
-                    size: 40,
-                    circle: true,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(offer.washName, style: CText.title)),
-                  if (offer.isDiscount)
-                    _DiscountBadge(label: offerDiscountLabel(offer)),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(offer.title, style: CText.page),
-              const SizedBox(height: 8),
-              Text(offer.body, style: CText.body.copyWith(fontSize: 14)),
-              const SizedBox(height: 10),
-              Text(
-                _expiryLabel(context, offer),
-                style: CText.caption.copyWith(
-                  color: offer.isLive ? WashUi.neon : WashUi.dim,
-                ),
-              ),
-              const SizedBox(height: 20),
-              if (offer.isDiscount && offer.isLive)
-                FutureBuilder<bool>(
-                  future: _used,
-                  builder: (context, used) => used.data == true
-                      ? SoftNote(
-                          icon: Icons.check_circle_outline_rounded,
-                          text: 'washOffer.alreadyUsed'.tr(),
-                          color: WashUi.success,
-                        )
-                      : _OfferPackages(offer: offer, wash: _wash!),
-                ),
-              if (!offer.isDiscount && offer.isLive)
-                FutureBuilder<NearbyWash?>(
-                  future: _wash,
-                  builder: (context, wash) => wash.data == null
-                      ? const SizedBox.shrink()
-                      : OutlinedButton.icon(
-                          style: CUi.outline(),
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => PackageDetailsScreen(
-                                package: wash.data!.packages.first,
-                                wash: wash.data!,
+              _Hero(offer: offer, template: template),
+              Padding(
+                padding: const EdgeInsets.all(CUi.gutter),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (offer.isLive && offer.expiresAt != null) ...[
+                      OfferCountdown(
+                        expiresAt: offer.expiresAt!,
+                        seatsLeft: offer.seatsLeft,
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                    if (status.isNotEmpty) ...[
+                      SoftNote(
+                        icon: Icons.info_outline_rounded,
+                        text: status,
+                        color: WashUi.warning,
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                    Text(
+                      offer.body,
+                      style: CText.body.copyWith(fontSize: 14, height: 1.7),
+                    ),
+                    const SizedBox(height: 18),
+                    if (offer.hasBenefit && offer.isLive)
+                      FutureBuilder<bool>(
+                        future: _used,
+                        builder: (context, used) => used.data == true
+                            ? SoftNote(
+                                icon: Icons.check_circle_outline_rounded,
+                                text: 'washOffer.alreadyUsed'.tr(),
+                                color: WashUi.success,
+                              )
+                            : _OfferPackages(offer: offer, wash: _wash!),
+                      ),
+                    if (!offer.hasBenefit)
+                      FutureBuilder<NearbyWash?>(
+                        future: _wash,
+                        builder: (context, wash) => wash.data == null
+                            ? const SizedBox.shrink()
+                            : ElevatedButton(
+                                style: CUi.primary(height: 52),
+                                onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => PackageDetailsScreen(
+                                      package: wash.data!.packages.first,
+                                      wash: wash.data!,
+                                    ),
+                                  ),
+                                ),
+                                child: Text('washOffer.viewPackages'.tr()),
                               ),
-                            ),
+                      ),
+                    const SizedBox(height: 22),
+                    StreamBuilder<bool>(
+                      stream: _muted,
+                      builder: (context, muted) => CheckboxListTile(
+                        value: muted.data ?? false,
+                        onChanged: muted.hasData
+                            ? (v) => _setMuted(offer, v ?? false)
+                            : null,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        activeColor: WashUi.warning,
+                        checkColor: Colors.black,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          'washOffer.mute'.tr(
+                            namedArgs: {'wash': offer.washName},
                           ),
-                          icon: const Icon(Icons.storefront_outlined),
-                          label: Text('washOffer.viewPackages'.tr()),
+                          style: CText.caption,
                         ),
-                ),
-              const SizedBox(height: 28),
-              StreamBuilder<bool>(
-                stream: _muted,
-                builder: (context, muted) => Container(
-                  decoration: CUi.card(),
-                  child: SwitchListTile(
-                    value: muted.data ?? false,
-                    onChanged: muted.hasData
-                        ? (v) => _setMuted(offer, v)
-                        : null,
-                    activeThumbColor: WashUi.warning,
-                    title: Text(
-                      'washOffer.mute'.tr(namedArgs: {'wash': offer.washName}),
-                      style: CText.title.copyWith(fontSize: 14),
+                        subtitle: Text(
+                          'washOffer.muteHint'.tr(),
+                          style: CText.micro,
+                        ),
+                      ),
                     ),
-                    subtitle: Text(
-                      'washOffer.muteHint'.tr(),
-                      style: CText.micro,
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: () => _report(offer),
+                        icon: const Icon(
+                          Icons.flag_outlined,
+                          size: 16,
+                          color: WashUi.dim,
+                        ),
+                        label: Text(
+                          'washOffer.report'.tr(),
+                          style: const TextStyle(color: WashUi.dim),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ],
@@ -338,7 +362,92 @@ class _OfferScreenState extends State<OfferScreen> {
   }
 }
 
-/// الباقات اللي عليها الخصم بالسعر قبل وبعد — الضغط يفتح الباقة بالعرض.
+class _Hero extends StatelessWidget {
+  const _Hero({required this.offer, required this.template});
+
+  final WashOffer offer;
+  final OfferTemplate template;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    final headline = offerHeadlineOf(offer);
+    return SizedBox(
+      height: 290 + top,
+      child: OfferBackground(
+        template: template,
+        imageUrl: offer.imageUrl,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(CUi.gutter, top + 8, CUi.gutter, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CRoundButton(
+                icon: backIcon(context),
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              const Spacer(),
+              Row(
+                children: [
+                  WashLogo(
+                    url: offer.washLogoUrl,
+                    name: offer.washName,
+                    size: 30,
+                    circle: true,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      offer.washName,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (headline.isNotEmpty)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      headline,
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(
+                        color: template.accent,
+                        fontSize: 52,
+                        fontWeight: FontWeight.w800,
+                        height: 1,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        offerGiftOf(offer),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              const SizedBox(height: 8),
+              Text(offer.title, style: CText.page.copyWith(fontSize: 19)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// الباقات المشمولة بالعرض: قبل وبعد — الضغط يفتح الباقة بالعرض.
 class _OfferPackages extends StatelessWidget {
   const _OfferPackages({required this.offer, required this.wash});
 
@@ -349,6 +458,8 @@ class _OfferPackages extends StatelessWidget {
   Widget build(BuildContext context) {
     final currency = 'carWash.currency'.tr();
     final languageCode = context.locale.languageCode;
+    final accent = OfferTemplate.of(offer.template).accent;
+    final size = VehicleSizeX.fromKey(offer.size);
     return FutureBuilder<NearbyWash?>(
       future: wash,
       builder: (context, snap) {
@@ -359,8 +470,16 @@ class _OfferPackages extends StatelessWidget {
         }
         final data = snap.data;
         final packages =
-            data?.packages.where((p) => offer.appliesTo(p.id)).toList() ??
-            const [];
+            data?.packages
+                .where(
+                  (p) =>
+                      offer.appliesTo(p.id) &&
+                      (size == null ||
+                          p.anySize ||
+                          p.prices.any((x) => x.size == size)),
+                )
+                .toList() ??
+            const <WashPackage>[];
         if (data == null || packages.isEmpty) {
           return SoftNote(
             icon: Icons.info_outline_rounded,
@@ -372,47 +491,29 @@ class _OfferPackages extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('washOffer.choosePackage'.tr(), style: CText.section),
+            if (size != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                'washOffer.sizeOnly'.tr(
+                  namedArgs: {'size': size.labelKey.tr()},
+                ),
+                style: CText.caption,
+              ),
+            ],
             const SizedBox(height: 10),
             for (final p in packages) ...[
-              Material(
-                color: WashUi.card,
-                shape: CUi.shape(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => PackageDetailsScreen(
-                        package: p,
-                        wash: data,
-                        offer: offer,
-                      ),
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      children: [
-                        WashesBadge(count: p.washesCount, size: 40),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(p.name(languageCode), style: CText.title),
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              '${formatPrice(p.minPrice ?? 0)} $currency',
-                              style: CText.micro.copyWith(
-                                decoration: TextDecoration.lineThrough,
-                              ),
-                            ),
-                            Text(
-                              '${'washOffer.from'.tr()} ${formatPrice(offer.discountedPrice(p.minPrice ?? 0))} $currency',
-                              style: CText.price.copyWith(fontSize: 15),
-                            ),
-                          ],
-                        ),
-                      ],
+              _OfferPackageTile(
+                package: p,
+                offer: offer,
+                accent: accent,
+                currency: currency,
+                languageCode: languageCode,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => PackageDetailsScreen(
+                      package: p,
+                      wash: data,
+                      offer: offer,
                     ),
                   ),
                 ),
@@ -422,6 +523,82 @@ class _OfferPackages extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _OfferPackageTile extends StatelessWidget {
+  const _OfferPackageTile({
+    required this.package,
+    required this.offer,
+    required this.accent,
+    required this.currency,
+    required this.languageCode,
+    required this.onTap,
+  });
+
+  final WashPackage package;
+  final WashOffer offer;
+  final Color accent;
+  final String currency;
+  final String languageCode;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final price = package.minPrice ?? 0;
+    final bonus = offer.isBonus ? (offer.bonusWashes ?? 0) : 0;
+    return Material(
+      color: WashUi.card,
+      shape: CUi.shape(border: accent.withValues(alpha: 0.6)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              WashesBadge(count: package.washesCount + bonus, size: 44),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(package.name(languageCode), style: CText.title),
+                    const SizedBox(height: 2),
+                    if (bonus > 0)
+                      Text(
+                        'washOffer.washesInstead'.tr(
+                          namedArgs: {
+                            'n': '${package.washesCount + bonus}',
+                            'old': '${package.washesCount}',
+                          },
+                        ),
+                        style: CText.micro.copyWith(color: accent),
+                      ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (offer.isDiscount)
+                    Text(
+                      '${formatPrice(price)} $currency',
+                      style: CText.micro.copyWith(
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
+                  Text(
+                    '${'washOffer.from'.tr()} ${formatPrice(offer.discountedPrice(price))} $currency',
+                    style: CText.price.copyWith(fontSize: 15),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

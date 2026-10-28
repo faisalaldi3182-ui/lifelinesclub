@@ -6,6 +6,8 @@ import '../../services/vehicle_service.dart';
 import '../../models/vehicle.dart';
 import '../../models/car_wash_models.dart';
 import '../../models/wash_offer.dart';
+import '../../services/wash_offer_service.dart';
+import '../../widgets/offer_widgets.dart';
 import '../../services/wash_discovery_service.dart';
 import '../../widgets/guest_gate.dart';
 import '../my_wash/wash_ui.dart';
@@ -74,12 +76,22 @@ class _PackageDetailsScreenState extends State<PackageDetailsScreen> {
   double get _fullPrice =>
       package.prices.firstWhere((p) => p.size == _size).price;
 
-  WashOffer? get _offer =>
-      widget.offer != null &&
-          widget.offer!.isLive &&
-          widget.offer!.appliesTo(package.id)
-      ? widget.offer
-      : null;
+  /// العرض: اللي جه بيه العميل، وإلا أحسن عرض ساري له على الباقة دي
+  /// (بيتطبّق لوحده من غير ما يفتح الإشعار).
+  WashOffer? get _offer {
+    final given = widget.offer;
+    if (given != null &&
+        given.isLive &&
+        given.appliesTo(package.id, size: _size.key)) {
+      return given;
+    }
+    return OfferBook.bestFor(
+      washId: wash.wash.id,
+      packageId: package.id,
+      size: _size.key,
+      price: _fullPrice,
+    );
+  }
 
   double get _price => _offer?.discountedPrice(_fullPrice) ?? _fullPrice;
 
@@ -109,9 +121,16 @@ class _PackageDetailsScreenState extends State<PackageDetailsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: OfferBook.live,
+    builder: (context, _, _) => _buildPage(context),
+  );
+
+  Widget _buildPage(BuildContext context) {
     final languageCode = context.locale.languageCode;
-    final perWash = _price / package.washesCount;
+    final offer = _offer;
+    final bonus = offer?.isBonus == true ? (offer!.bonusWashes ?? 0) : 0;
+    final perWash = _price / (package.washesCount + bonus);
     final currency = 'carWash.currency'.tr();
 
     return Scaffold(
@@ -130,7 +149,8 @@ class _PackageDetailsScreenState extends State<PackageDetailsScreen> {
       ),
       bottomNavigationBar: _BuyBar(
         price: _price,
-        fullPrice: _offer == null ? null : _fullPrice,
+        fullPrice: offer?.isDiscount == true ? _fullPrice : null,
+        bonusLabel: bonus > 0 ? offerGiftOf(offer!) : null,
         sizeLabel: _size.labelKey.tr(),
         onBuy: _buy,
       ),
@@ -143,13 +163,20 @@ class _PackageDetailsScreenState extends State<PackageDetailsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_offer != null) ...[
+                if (offer != null) ...[
                   SoftNote(
                     icon: Icons.local_offer_rounded,
-                    text: 'washOffer.appliedNote'.tr(
-                      namedArgs: {'title': _offer!.title},
-                    ),
-                    color: WashUi.neon,
+                    text: offer.isBonus
+                        ? 'washOffer.appliedBonus'.tr(
+                            namedArgs: {
+                              'title': offer.title,
+                              'n': '${package.washesCount + bonus}',
+                            },
+                          )
+                        : 'washOffer.appliedNote'.tr(
+                            namedArgs: {'title': offer.title},
+                          ),
+                    color: OfferTemplate.of(offer.template).accent,
                   ),
                   const SizedBox(height: 16),
                 ],
@@ -580,6 +607,7 @@ class _BuyBar extends StatelessWidget {
   const _BuyBar({
     required this.price,
     this.fullPrice,
+    this.bonusLabel,
     required this.sizeLabel,
     required this.onBuy,
   });
@@ -588,6 +616,9 @@ class _BuyBar extends StatelessWidget {
 
   /// السعر قبل خصم العرض (يظهر مشطوب).
   final double? fullPrice;
+
+  /// "+2 غسلة هدية" من عرض المغسلة.
+  final String? bonusLabel;
   final String sizeLabel;
   final VoidCallback onBuy;
 
@@ -609,6 +640,14 @@ class _BuyBar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(sizeLabel, style: CText.micro),
+                  if (bonusLabel != null)
+                    Text(
+                      bonusLabel!,
+                      style: CText.micro.copyWith(
+                        color: WashUi.neon,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   if (fullPrice != null)
                     Text(
                       '${formatPrice(fullPrice!)} ${'carWash.currency'.tr()}',

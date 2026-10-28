@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../models/car_wash_models.dart';
 import '../../services/wash_discovery_service.dart';
 import '../my_wash/wash_ui.dart';
+import '../../widgets/offer_widgets.dart' show OfferPackageBadge;
 import 'customer_ui.dart';
 
 String distanceLabel(double km) =>
@@ -410,6 +411,10 @@ class PackageCard extends StatelessWidget {
                           'carWash.category.${package.category.name}'.tr(),
                           validityLabel(package),
                         ]),
+                        OfferPackageBadge(
+                          washId: wash.wash.id,
+                          packageId: package.id,
+                        ),
                         if (min != null) ...[
                           const SizedBox(height: 6),
                           PriceFrom(price: min),

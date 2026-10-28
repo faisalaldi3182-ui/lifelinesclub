@@ -5,6 +5,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'wash_offer_service.dart';
+
 /// عمليات الحساب التي تتجاوز تسجيل الخروج العادي.
 class AccountService {
   AccountService._();
@@ -53,6 +55,10 @@ class AccountService {
     } catch (e) {
       debugPrint('⚠️ Failed to delete FCM token on sign-out: $e');
     }
+
+    // عروض الحساب القديم ما تفضلش ظاهرة للي يدخل بعده
+    await OfferBook.stop();
+    WashOfferService.resetAccess();
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('last_login_time');

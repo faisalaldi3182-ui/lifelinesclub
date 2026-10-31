@@ -1,6 +1,7 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:lifeliensclub/services/geohash.dart';
 import 'package:lifeliensclub/services/wash_discovery_service.dart';
 
 Position _at(double lat, double lng) => Position(
@@ -33,6 +34,8 @@ Future<void> _wash(
       'name': name,
       'latitude': lat,
       'longitude': lng,
+      // السيرفر بيكتبه (onBranchWritten) — هنا بنحاكيه
+      'geohash': geohashFor(lat, lng),
       'is_active': active,
     });
   }
@@ -121,6 +124,58 @@ void main() {
     expect(catalog.position, isNull);
     expect(catalog.washes.map((w) => w.wash.id), ['far', 'near']);
     expect(catalog.washes.every((w) => w.distanceKm == null), isTrue);
+  });
+
+  test('only washes within the search radius are loaded', () async {
+    // جدة: ~850 كم من العميل في الرياض
+    await _wash(
+      db,
+      'jeddah',
+      branches: [('j', 21.54, 39.17, true)],
+      packages: [('j-basic', 90, true)],
+    );
+    final catalog = await WashDiscoveryService(
+      firestore: db,
+    ).load(position: customer);
+
+    expect(catalog.washes.map((w) => w.wash.id), ['near', 'far']);
+  });
+
+  test(
+    'nothing within 200 km: falls back to a list, still with distances',
+    () async {
+      // عميل في تبوك — مفيش مغاسل قريبة
+      final catalog = await WashDiscoveryService(
+        firestore: db,
+      ).load(position: _at(28.38, 36.57));
+
+      expect(catalog.washes.map((w) => w.wash.id), ['far', 'near']);
+      expect(catalog.washes.every((w) => w.distanceKm! > 900), isTrue);
+    },
+  );
+
+  test('geohash matches the reference implementation', () {
+    expect(geohashFor(57.64911, 10.40744), 'u4pruydqqv');
+  });
+
+  test('query bounds cover every point inside the radius', () {
+    const lat = 24.70, lng = 46.67, radiusKm = 50.0;
+    final bounds = geohashQueryBounds(lat, lng, radiusKm * 1000);
+    var checked = 0;
+    for (var dLat = -0.5; dLat <= 0.5; dLat += 0.02) {
+      for (var dLng = -0.6; dLng <= 0.6; dLng += 0.02) {
+        final pLat = lat + dLat, pLng = lng + dLng;
+        final km = Geolocator.distanceBetween(lat, lng, pLat, pLng) / 1000;
+        if (km > radiusKm) continue;
+        final hash = geohashFor(pLat, pLng);
+        final covered = bounds.any(
+          (b) => hash.compareTo(b.$1) >= 0 && hash.compareTo(b.$2) <= 0,
+        );
+        expect(covered, isTrue, reason: '($pLat, $pLng) at $km km');
+        checked++;
+      }
+    }
+    expect(checked, greaterThan(1000));
   });
 
   test('formatDistance switches to meters under 1 km', () {

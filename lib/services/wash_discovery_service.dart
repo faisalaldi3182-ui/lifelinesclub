@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../models/car_wash_models.dart';
+import 'geohash.dart';
 
 /// مغسلة معروضة للعميل: بياناتها + فروعها وباقاتها الشغالة + أقرب فرع له.
 class NearbyWash {
@@ -71,15 +74,23 @@ class WashCatalog {
   static const empty = WashCatalog(washes: [], position: null);
 }
 
-/// يجيب كل المغاسل المعتمدة + فروعها وباقاتها (3 استعلامات فقط)، ويرتبها
-/// حسب أقرب فرع للعميل. عدد المغاسل في البداية معقول فالترتيب على الجهاز
-/// سريع؛ لو كبر جداً ننقل الفلترة بالنطاق للسيرفر (geohash) من غير ما
-/// الشاشات تتغير.
+/// يجيب المغاسل القريبة من العميل بس (مش كل المغاسل): الفروع اللي جوه دايرة
+/// حواليه بالـ geohash، وبعدين مغاسلها وباقاتها. كده عدد القراءات وسرعة
+/// الشاشة ثابتين مهما زاد عدد المغاسل في المملكة.
 class WashDiscoveryService {
   WashDiscoveryService({FirebaseFirestore? firestore})
     : _db = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _db;
+
+  /// الدايرة الأولى، ولو ما لقيناش فيها حاجة نوسّع للتانية.
+  static const searchRadiiKm = [50.0, 200.0];
+
+  /// أقصى عدد مغاسل في الشاشة (الأقرب).
+  static const maxWashes = 40;
+
+  /// whereIn في Firestore بياخد 30 قيمة بالكتير.
+  static const _inLimit = 30;
 
   /// موقع العميل لو سمح بالـ GPS — وإلا `null` (والترتيب بالاسم).
   static Future<Position?> currentPosition({bool ask = true}) async {
@@ -104,20 +115,40 @@ class WashDiscoveryService {
   }
 
   Future<WashCatalog> load({Position? position}) async {
-    final results = await Future.wait([
-      _db.collection('car_washes').where('status', isEqualTo: 'approved').get(),
-      _db
-          .collectionGroup('branches')
-          .where('wash_approved', isEqualTo: true)
-          .get(),
-      _db
-          .collectionGroup('packages')
-          .where('wash_approved', isEqualTo: true)
-          .get(),
-    ]);
+    var washIds = position == null
+        ? <String>[]
+        : await _nearbyWashIds(position);
+    // من غير موقع (أو مفيش مغاسل في نطاق 200 كم): قايمة محدودة بالاسم
+    if (washIds.isEmpty) washIds = await _someWashIds();
+    if (washIds.isEmpty) {
+      return WashCatalog(washes: const [], position: position);
+    }
+
+    final chunks = [
+      for (var i = 0; i < washIds.length; i += _inLimit)
+        washIds.sublist(i, math.min(i + _inLimit, washIds.length)),
+    ];
+    final (washSnaps, branchDocs, packageDocs) = await (
+      // get لكل مغسلة: القواعد بتسمح بقراية المعتمدة بس، والمعلّقة بترجع رفض
+      Future.wait(
+        washIds.map(
+          (id) => _db
+              .collection('car_washes')
+              .doc(id)
+              .get()
+              .then<DocumentSnapshot<Map<String, dynamic>>?>((d) => d)
+              .catchError((_) => null),
+        ),
+      ),
+      _inChunks('branches', chunks),
+      _inChunks('packages', chunks),
+    ).wait;
+    final washDocs = washSnaps
+        .whereType<DocumentSnapshot<Map<String, dynamic>>>()
+        .where((d) => d.exists && d.data()?['status'] == 'approved');
 
     final branchesByWash = <String, List<WashBranch>>{};
-    for (final doc in results[1].docs) {
+    for (final doc in branchDocs) {
       final branch = WashBranch.fromFirestore(doc);
       if (!branch.isActive) continue;
       final washId = branch.washId.isEmpty
@@ -126,7 +157,7 @@ class WashDiscoveryService {
       branchesByWash.putIfAbsent(washId, () => []).add(branch);
     }
     final packagesByWash = <String, List<WashPackage>>{};
-    for (final doc in results[2].docs) {
+    for (final doc in packageDocs) {
       final package = WashPackage.fromFirestore(doc);
       if (!package.isActive || package.prices.isEmpty) continue;
       final washId = package.washId.isEmpty
@@ -146,7 +177,7 @@ class WashDiscoveryService {
               1000;
 
     final washes = <NearbyWash>[];
-    for (final doc in results[0].docs) {
+    for (final doc in washDocs) {
       final wash = CarWashProfile.fromFirestore(doc);
       final branches = List.of(branchesByWash[wash.id] ?? const <WashBranch>[]);
       final packages = List.of(
@@ -176,6 +207,79 @@ class WashDiscoveryService {
       return a.wash.name.compareTo(b.wash.name);
     });
     return WashCatalog(washes: washes, position: position);
+  }
+
+  /// أقرب [maxWashes] مغسلة ليها فرع شغال جوه الدايرة — بنوسّع الدايرة لو
+  /// الأولى فاضية.
+  Future<List<String>> _nearbyWashIds(Position position) async {
+    for (final radiusKm in searchRadiiKm) {
+      final bounds = geohashQueryBounds(
+        position.latitude,
+        position.longitude,
+        radiusKm * 1000,
+      );
+      final snaps = await Future.wait(
+        bounds.map(
+          (b) => _db
+              .collectionGroup('branches')
+              .where('wash_approved', isEqualTo: true)
+              .orderBy('geohash')
+              .startAt([b.$1])
+              .endAt([b.$2])
+              .get(),
+        ),
+      );
+      final nearest = <String, double>{};
+      for (final doc in snaps.expand((s) => s.docs)) {
+        final branch = WashBranch.fromFirestore(doc);
+        if (!branch.isActive) continue;
+        final km =
+            Geolocator.distanceBetween(
+              position.latitude,
+              position.longitude,
+              branch.latitude,
+              branch.longitude,
+            ) /
+            1000;
+        if (km > radiusKm) continue;
+        final washId = branch.washId.isEmpty
+            ? doc.reference.parent.parent!.id
+            : branch.washId;
+        if (km < (nearest[washId] ?? double.infinity)) nearest[washId] = km;
+      }
+      if (nearest.isNotEmpty) {
+        final ids = nearest.keys.toList()
+          ..sort((a, b) => nearest[a]!.compareTo(nearest[b]!));
+        return ids.take(maxWashes).toList();
+      }
+    }
+    return const [];
+  }
+
+  /// من غير موقع: أول [maxWashes] مغسلة معتمدة (والترتيب بالاسم بعدين).
+  Future<List<String>> _someWashIds() async {
+    final snap = await _db
+        .collection('car_washes')
+        .where('status', isEqualTo: 'approved')
+        .limit(maxWashes)
+        .get();
+    return snap.docs.map((d) => d.id).toList();
+  }
+
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _inChunks(
+    String group,
+    List<List<String>> chunks,
+  ) async {
+    final snaps = await Future.wait(
+      chunks.map(
+        (ids) => _db
+            .collectionGroup(group)
+            .where('wash_approved', isEqualTo: true)
+            .where('wash_id', whereIn: ids)
+            .get(),
+      ),
+    );
+    return [for (final s in snaps) ...s.docs];
   }
 
   /// مغسلة واحدة بفروعها وباقاتها الشغالة (لفتح عرض المغسلة) — `null`

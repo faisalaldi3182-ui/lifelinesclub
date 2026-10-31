@@ -1,7 +1,8 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, PlatformDispatcher;
 import 'package:flutter/material.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -56,11 +57,23 @@ Future<void> _activateAppCheck() async {
   }
 }
 
+/// Crashlytics: أي كراش أو خطأ مش متوقع عند العملاء بيوصل لكونسول Firebase
+/// (Crashlytics) بدل ما يضيع. في الـ debug مقفول عشان ما يزحمش التقارير.
+void _initCrashReporting() {
+  FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(!kDebugMode);
+  FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+  PlatformDispatcher.instance.onError = (error, stack) {
+    FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+    return true;
+  };
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _forceArabicDefaultOnce();
   await EasyLocalization.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  _initCrashReporting();
   await _activateAppCheck();
 
   // معالج رسائل FCM في الخلفية — يجب تسجيله قبل runApp مباشرة

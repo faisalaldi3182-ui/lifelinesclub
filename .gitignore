@@ -43,3 +43,8 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# مفتاح توقيع أندرويد — Codemagic بيستخدم النسخة المرفوعة في إعداداته
+*.jks
+*.keystore
+key.properties

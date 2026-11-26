@@ -190,49 +190,50 @@ Stream<T> liveQuery<T>(
   Future<T> Function() fetch, {
   Duration every = const Duration(seconds: 30),
 }) {
-  late StreamController<T> controller;
-  Timer? timer;
-  Timer? debounce;
-  StreamSubscription<String>? changes;
-  var loading = false;
-  var again = false;
+  // Stream.multi: كل مستمع ليه اشتراكه وتحديثه الخاص — زي snapshots() في
+  // Firestore، فنفس الـ stream ينفع يتسمع له من أكتر من StreamBuilder.
+  return Stream<T>.multi((controller) {
+    Timer? timer;
+    Timer? debounce;
+    StreamSubscription<String>? changes;
+    var loading = false;
+    var again = false;
+    var closed = false;
 
-  Future<void> load() async {
-    if (loading) {
-      again = true;
-      return;
-    }
-    loading = true;
-    try {
-      final value = await fetch();
-      if (!controller.isClosed) controller.add(value);
-    } catch (e, st) {
-      if (!controller.isClosed) controller.addError(e, st);
-    } finally {
-      loading = false;
-      if (again) {
-        again = false;
-        unawaited(load());
+    Future<void> load() async {
+      if (closed) return;
+      if (loading) {
+        again = true;
+        return;
+      }
+      loading = true;
+      try {
+        final value = await fetch();
+        if (!closed) controller.addSync(value);
+      } catch (e, st) {
+        if (!closed) controller.addErrorSync(e, st);
+      } finally {
+        loading = false;
+        if (again && !closed) {
+          again = false;
+          unawaited(load());
+        }
       }
     }
-  }
 
-  controller = StreamController<T>(
-    onListen: () {
-      unawaited(load());
-      timer = Timer.periodic(every, (_) => load());
-      changes = Api.changes.listen((_) {
-        debounce?.cancel();
-        debounce = Timer(const Duration(milliseconds: 300), load);
-      });
-    },
-    onCancel: () async {
+    unawaited(load());
+    timer = Timer.periodic(every, (_) => load());
+    changes = Api.changes.listen((_) {
+      debounce?.cancel();
+      debounce = Timer(const Duration(milliseconds: 300), load);
+    });
+    controller.onCancel = () async {
+      closed = true;
       timer?.cancel();
       debounce?.cancel();
       await changes?.cancel();
-    },
-  );
-  return controller.stream;
+    };
+  });
 }
 
 /// قايمة من رد الـ API (`{ items: [...] }`) ← خرايط.

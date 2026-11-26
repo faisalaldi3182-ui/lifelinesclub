@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/api/api_client.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -203,16 +203,18 @@ class HomeAcademyVideosStrip extends StatefulWidget {
 class _HomeAcademyVideosStripState extends State<HomeAcademyVideosStrip> {
   static const int _maxVideos = 6;
 
-  late final Stream<QuerySnapshot> _videosStream = FirebaseFirestore.instance
-      .collection('education_videos')
-      .limit(_maxVideos)
-      .snapshots();
+  late final Stream<List<ApiDoc>> _videosStream = watchDocs(
+    '/v1/academy',
+    'items',
+    take: _maxVideos,
+    every: const Duration(minutes: 5),
+  );
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: 170,
-      child: StreamBuilder<QuerySnapshot>(
+      child: StreamBuilder<List<ApiDoc>>(
         stream: _videosStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -223,7 +225,7 @@ class _HomeAcademyVideosStripState extends State<HomeAcademyVideosStrip> {
               child: CircularProgressIndicator(color: widget.accentColor),
             );
           }
-          final docs = snapshot.data?.docs ?? const [];
+          final docs = snapshot.data ?? const <ApiDoc>[];
           if (docs.isEmpty) {
             return Center(
               child: Text(
@@ -242,7 +244,7 @@ class _HomeAcademyVideosStripState extends State<HomeAcademyVideosStrip> {
             itemBuilder: (context, index) {
               final video = CourseVideo.fromFirestore(
                 docs[index].id,
-                docs[index].data() as Map<String, dynamic>,
+                docs[index].data()!,
               );
               return _buildVideoCard(video, languageCode);
             },

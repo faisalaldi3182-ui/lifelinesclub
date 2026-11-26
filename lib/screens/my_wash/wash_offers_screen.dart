@@ -1,11 +1,11 @@
 import 'dart:io';
 
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
+import '../../core/api/api_client.dart';
+import '../../core/image_limits.dart';
 
 import '../../models/car_wash_models.dart';
 import '../../models/wash_offer.dart';
@@ -65,6 +65,7 @@ class _WashOffersScreenState extends State<WashOffersScreen> {
     final template = repeat == null
         ? await navigator.push<OfferTemplate>(
             MaterialPageRoute(
+              settings: const RouteSettings(name: '/wash_offer_templates'),
               builder: (_) => WashOfferTemplatesScreen(quota: setup.quota),
             ),
           )
@@ -72,6 +73,7 @@ class _WashOffersScreenState extends State<WashOffersScreen> {
     if (template == null || !mounted) return;
     final result = await navigator.push<String>(
       MaterialPageRoute(
+        settings: const RouteSettings(name: '/new_wash_offer'),
         builder: (_) => NewWashOfferScreen(
           service: _service,
           setup: setup,
@@ -133,6 +135,7 @@ class _WashOffersScreenState extends State<WashOffersScreen> {
                       onTap: () async {
                         await Navigator.of(context).push(
                           MaterialPageRoute(
+                            settings: const RouteSettings(name: '/wash_automations'),
                             builder: (_) => WashAutomationsScreen(
                               service: _service,
                               setup: setup,
@@ -171,6 +174,7 @@ class _WashOffersScreenState extends State<WashOffersScreen> {
                           offer: o,
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
+                              settings: const RouteSettings(name: '/wash_offer_report'),
                               builder: (_) => WashOfferReportScreen(
                                 offerId: o.id,
                                 service: _service,
@@ -667,12 +671,8 @@ class _NewWashOfferScreenState extends State<NewWashOfferScreen> {
   }
 
   Future<void> _pickImage() async {
-    final picked = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1200,
-      imageQuality: 85,
-    );
-    if (picked != null) setState(() => _image = File(picked.path));
+    final picked = await pickImageForUpload(maxSide: 1200);
+    if (picked != null) setState(() => _image = picked);
   }
 
   Future<void> _send() async {
@@ -751,12 +751,12 @@ class _NewWashOfferScreenState extends State<NewWashOfferScreen> {
                 },
               ),
       );
-    } on FirebaseFunctionsException catch (e) {
+    } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _sending = false);
       WashUi.snack(
         context,
-        e.message ?? 'washOffers.sendError'.tr(),
+        (e.message.isEmpty ? 'washOffers.sendError'.tr() : e.message),
         error: true,
       );
     } catch (_) {
@@ -1800,12 +1800,12 @@ class _WashAutomationsScreenState extends State<WashAutomationsScreen> {
       if (!mounted) return;
       WashUi.snack(context, 'washOffers.autoSaved'.tr());
       Navigator.of(context).pop();
-    } on FirebaseFunctionsException catch (e) {
+    } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
       WashUi.snack(
         context,
-        e.message ?? 'washOffers.saveError'.tr(),
+        (e.message.isEmpty ? 'washOffers.saveError'.tr() : e.message),
         error: true,
       );
     } catch (_) {

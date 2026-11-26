@@ -58,6 +58,9 @@ class LiveOfferBanner extends StatelessWidget {
             ),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
+                settings: RouteSettings(
+                  name: offers.length > 1 ? '/my_offers' : '/offer',
+                ),
                 builder: (_) => offers.length > 1
                     ? const MyOffersScreen()
                     : OfferScreen(offerId: offer.id),
@@ -129,6 +132,7 @@ class _MyOffersScreenState extends State<MyOffersScreen> {
                   badge: status.isEmpty ? null : status,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
+                      settings: const RouteSettings(name: '/offer'),
                       builder: (_) => OfferScreen(offerId: o.id),
                     ),
                   ),
@@ -303,6 +307,7 @@ class _OfferScreenState extends State<OfferScreen> {
                                 style: CUi.primary(height: 52),
                                 onPressed: () => Navigator.of(context).push(
                                   MaterialPageRoute(
+                                    settings: const RouteSettings(name: '/package_details'),
                                     builder: (_) => PackageDetailsScreen(
                                       package: wash.data!.packages.first,
                                       wash: wash.data!,
@@ -510,6 +515,7 @@ class _OfferPackages extends StatelessWidget {
                 languageCode: languageCode,
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
+                    settings: const RouteSettings(name: '/package_details'),
                     builder: (_) => PackageDetailsScreen(
                       package: p,
                       wash: data,

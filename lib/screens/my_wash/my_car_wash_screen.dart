@@ -4,8 +4,11 @@ import 'wash_invoices_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/route_names.dart';
 import '../../models/car_wash_models.dart';
+import '../../models/service_category.dart';
 import '../../services/car_wash_repository.dart';
+import '../../services/service_category_service.dart';
 import '../../services/wash_offer_service.dart';
 import '../../models/wash_offer.dart' show OffersAccess;
 import '../../widgets/info_tip.dart';
@@ -35,8 +38,201 @@ class _MyCarWashScreenState extends State<MyCarWashScreen> {
   /// "عروض لعملائي": الإدارة فاتحة الموديول للمغسلة دي ومفعّلاه لها؟
   late final _offersAccess = WashOfferService().access();
 
-  void _open(Widget screen) =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+  /// كل فئات الخدمات (غسيل / زيوت / كفرات ...) — من لوحة التحكم.
+  List<ServiceCategory> _allCategories = ServiceCategoryService.cached;
+
+  @override
+  void initState() {
+    super.initState();
+    ServiceCategoryService().load().then((list) {
+      if (mounted) setState(() => _allCategories = list);
+    });
+  }
+
+  /// فئات المركز المعتمدة اللي بتسمح بالنوع ده.
+  List<ServiceCategory> _categoriesFor(CarWashProfile p, ItemKind kind) => [
+    for (final c in _allCategories)
+      if (p.serviceCategories.contains(c.id) && c.allowedKinds.contains(kind))
+        c,
+  ];
+
+  /// "إضافة": باقة / منتج / عرض (حسب فئات المركز).
+  Future<void> _add(CarWashProfile profile, int branchesCount) async {
+    final kinds = [
+      for (final k in ItemKind.values)
+        if (_categoriesFor(profile, k).isNotEmpty) k,
+    ];
+    if (kinds.isEmpty) return;
+    final kind = kinds.length == 1
+        ? kinds.first
+        : await showModalBottomSheet<ItemKind>(
+            context: context,
+            backgroundColor: WashUi.card,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            builder: (context) => SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'items.whatToAdd'.tr(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    for (final k in kinds)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Material(
+                          color: WashUi.field,
+                          borderRadius: BorderRadius.circular(14),
+                          child: ListTile(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            leading: Icon(_kindIcon(k), color: WashUi.neon),
+                            title: Text(
+                              'items.kind_${k.name}'.tr(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              'items.kindHint_${k.name}'.tr(),
+                              style: const TextStyle(color: WashUi.dim),
+                            ),
+                            onTap: () => Navigator.of(context).pop(k),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          );
+    if (kind == null || !mounted) return;
+    _open(
+      PackageFormScreen(
+        kind: kind,
+        branchesCount: branchesCount,
+        categories: _categoriesFor(profile, kind),
+      ),
+    );
+  }
+
+  /// "فئات خدماتي": المركز بيطلب فئات جديدة والإدارة بتعتمدها.
+  Future<void> _requestCategories(CarWashProfile profile) async {
+    final selected = {
+      ...profile.serviceCategories,
+      ...profile.requestedCategories,
+    };
+    final lang = context.locale.languageCode;
+    final result = await showModalBottomSheet<Set<String>>(
+      context: context,
+      backgroundColor: WashUi.card,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'myCategories.requestTitle'.tr(),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'myCategories.requestHint'.tr(),
+                  style: const TextStyle(color: WashUi.dim, height: 1.5),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final c in _allCategories)
+                      FilterChip(
+                        avatar: Icon(
+                          categoryIcon(c.icon),
+                          size: 18,
+                          color: selected.contains(c.id)
+                              ? Colors.black
+                              : WashUi.neon,
+                        ),
+                        label: Text(c.name(lang)),
+                        selected: selected.contains(c.id),
+                        // المعتمدة ما تتشالش من هنا (الإدارة بس)
+                        onSelected: profile.serviceCategories.contains(c.id)
+                            ? null
+                            : (v) => setSheet(
+                                () => v
+                                    ? selected.add(c.id)
+                                    : selected.remove(c.id),
+                              ),
+                        selectedColor: WashUi.neon,
+                        backgroundColor: WashUi.field,
+                        disabledColor: WashUi.neon.withValues(alpha: 0.6),
+                        labelStyle: TextStyle(
+                          color: selected.contains(c.id)
+                              ? Colors.black
+                              : Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        side: BorderSide.none,
+                        showCheckmark: false,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  style: WashUi.primaryButton(),
+                  onPressed: () => Navigator.of(context).pop(selected),
+                  child: Text('myCategories.send'.tr()),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    try {
+      await _repository.requestCategories(_uid, [
+        for (final id in result)
+          if (!profile.serviceCategories.contains(id)) id,
+      ]);
+      if (mounted) WashUi.snack(context, 'myCategories.sent'.tr());
+    } catch (_) {
+      if (mounted) {
+        WashUi.snack(context, 'carWash.saveError'.tr(), error: true);
+      }
+    }
+  }
+
+  void _open(Widget screen) => Navigator.of(context).push(
+    MaterialPageRoute(
+      settings: RouteSettings(name: screenRouteName(screen)),
+      builder: (_) => screen,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -229,15 +425,48 @@ class _MyCarWashScreenState extends State<MyCarWashScreen> {
             ),
         const SizedBox(height: 20),
 
-        // ---------------- الباقات ----------------
+        // ---------------- فئات خدماتي ----------------
         WashSectionTitle(
-          'carWash.packages'.tr(namedArgs: {'count': '${packages.length}'}),
+          'myCategories.title'.tr(),
           action: TextButton.icon(
-            onPressed: () =>
-                _open(PackageFormScreen(branchesCount: branches.length)),
+            onPressed: () => _requestCategories(profile),
             icon: const Icon(Icons.add_rounded, color: WashUi.neon),
             label: Text(
-              'carWash.addPackage'.tr(),
+              'myCategories.request'.tr(),
+              style: const TextStyle(color: WashUi.neon),
+            ),
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final id in profile.serviceCategories)
+              _CategoryPill(
+                label:
+                    ServiceCategoryService.byId(id)?.name(languageCode) ?? id,
+                icon: categoryIcon(ServiceCategoryService.byId(id)?.icon ?? ''),
+              ),
+            for (final id in profile.requestedCategories)
+              if (!profile.serviceCategories.contains(id))
+                _CategoryPill(
+                  label:
+                      '${ServiceCategoryService.byId(id)?.name(languageCode) ?? id} • ${'myCategories.pending'.tr()}',
+                  icon: Icons.hourglass_top_rounded,
+                  pending: true,
+                ),
+          ],
+        ),
+        const SizedBox(height: 20),
+
+        // ---------------- اللي بيبيعه المركز ----------------
+        WashSectionTitle(
+          'items.myItems'.tr(namedArgs: {'count': '${packages.length}'}),
+          action: TextButton.icon(
+            onPressed: () => _add(profile, branches.length),
+            icon: const Icon(Icons.add_rounded, color: WashUi.neon),
+            label: Text(
+              'items.add'.tr(),
               style: const TextStyle(color: WashUi.neon),
             ),
           ),
@@ -247,7 +476,7 @@ class _MyCarWashScreenState extends State<MyCarWashScreen> {
         else
           for (final package in packages)
             _ItemCard(
-              icon: Icons.local_car_wash_rounded,
+              icon: _kindIcon(package.kind),
               title: package.name(languageCode),
               subtitle: _packageSummary(package),
               trailing: package.isActive ? null : 'carWash.inactive'.tr(),
@@ -255,6 +484,7 @@ class _MyCarWashScreenState extends State<MyCarWashScreen> {
                 PackageFormScreen(
                   existing: package,
                   branchesCount: branches.length,
+                  categories: _categoriesFor(profile, package.kind),
                 ),
               ),
             ),
@@ -271,9 +501,17 @@ class _MyCarWashScreenState extends State<MyCarWashScreen> {
             namedArgs: {'n': '${p.validityValue}'},
           );
     final min = p.minPrice;
+    final category = ServiceCategoryService.byId(p.serviceCategory);
     return [
-      'carWash.package.washesSummary'.tr(namedArgs: {'n': '${p.washesCount}'}),
-      validity,
+      'items.kind_${p.kind.name}'.tr(),
+      if (category != null && !category.isWash)
+        category.name(context.locale.languageCode),
+      if (p.isPackage)
+        'carWash.package.washesSummary'.tr(
+          namedArgs: {'n': '${p.washesCount}'},
+        ),
+      if (!p.isPackage && p.brand.isNotEmpty) p.brand,
+      if (p.isPackage) validity,
       if (min != null)
         'carWash.package.fromPrice'.tr(
           namedArgs: {'price': min.toStringAsFixed(min % 1 == 0 ? 0 : 2)},
@@ -681,4 +919,46 @@ class _SmallAction extends StatelessWidget {
     icon: Icon(icon, color: WashUi.neon, size: 20),
     label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
   );
+}
+
+IconData _kindIcon(ItemKind kind) => switch (kind) {
+  ItemKind.product => Icons.inventory_2_rounded,
+  ItemKind.offer => Icons.local_offer_rounded,
+  ItemKind.package => Icons.style_rounded,
+};
+
+class _CategoryPill extends StatelessWidget {
+  const _CategoryPill({
+    required this.label,
+    required this.icon,
+    this.pending = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool pending;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = pending ? WashUi.warning : WashUi.neon;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(color: color, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    );
+  }
 }

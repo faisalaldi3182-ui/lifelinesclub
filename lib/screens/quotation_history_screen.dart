@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/api/api_client.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/loyalty_utils.dart';
 import '../widgets/rate_order_sheet.dart';
@@ -136,11 +136,8 @@ class QuotationHistoryScreen extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.bold, color: textDim),
               ),
             )
-          : StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('orders')
-                  .where('user_id', isEqualTo: user.uid)
-                  .snapshots(),
+          : StreamBuilder<List<ApiDoc>>(
+              stream: watchDocs('/v1/shop/orders', 'orders'),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return Center(
@@ -157,7 +154,7 @@ class QuotationHistoryScreen extends StatelessWidget {
                   );
                 }
 
-                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                if (!snapshot.hasData || snapshot.data!.isEmpty) {
                   return Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -182,12 +179,10 @@ class QuotationHistoryScreen extends StatelessWidget {
                 }
 
                 // جلب الطلبات وترتيبها برمجياً من الأحدث للأقدم
-                final orders = snapshot.data!.docs.toList();
+                final orders = snapshot.data!.toList();
                 orders.sort((a, b) {
-                  final dataA = a.data() as Map<String, dynamic>;
-                  final dataB = b.data() as Map<String, dynamic>;
-                  final tA = dataA['created_at'] as Timestamp?;
-                  final tB = dataB['created_at'] as Timestamp?;
+                  final tA = apiDate(a.data()!['created_at']);
+                  final tB = apiDate(b.data()!['created_at']);
                   if (tA == null && tB == null) return 0;
                   if (tA == null) return 1;
                   if (tB == null) return -1;
@@ -202,7 +197,7 @@ class QuotationHistoryScreen extends StatelessWidget {
                       const SizedBox(height: 16),
                   itemBuilder: (context, index) {
                     final orderDoc = orders[index];
-                    final orderData = orderDoc.data() as Map<String, dynamic>;
+                    final orderData = orderDoc.data()!;
                     final orderId = orderDoc.id.substring(0, 6).toUpperCase();
 
                     final totalQuantity = _formatQuantity(
@@ -215,8 +210,7 @@ class QuotationHistoryScreen extends StatelessWidget {
                     String formattedDate = 'quotationHistory.recentDate'.tr();
                     if (orderData['created_at'] != null) {
                       try {
-                        DateTime dt = (orderData['created_at'] as Timestamp)
-                            .toDate();
+                        final DateTime dt = apiDate(orderData['created_at'])!;
                         formattedDate = '${dt.year}-${dt.month}-${dt.day}';
                       } catch (_) {}
                     }

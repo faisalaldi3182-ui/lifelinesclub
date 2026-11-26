@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/api/api_client.dart';
+import '../services/me_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -33,17 +34,9 @@ class _WalletScreenState extends State<WalletScreen> {
   bool _isProcessing = false;
 
   // ملاحظة: يتم الوصول لهذين الحقلين فقط بعد التأكد من تسجيل الدخول في build()
-  late final Stream<DocumentSnapshot> _userStream = FirebaseFirestore.instance
-      .collection('users')
-      .doc(user!.uid)
-      .snapshots();
-  late final Stream<QuerySnapshot> _transactionsStream = FirebaseFirestore
-      .instance
-      .collection('users')
-      .doc(user!.uid)
-      .collection('transactions')
-      .orderBy('created_at', descending: true)
-      .snapshots();
+  late final Stream<Map<String, dynamic>?> _userStream = MeService.watch();
+  late final Stream<List<ApiDoc>> _transactionsStream =
+      watchDocs('/v1/me/wallet', 'transactions');
 
   @override
   void initState() {
@@ -87,57 +80,9 @@ class _WalletScreenState extends State<WalletScreen> {
     setState(() => _isProcessing = true);
 
     try {
-      final couponDocRef = FirebaseFirestore.instance
-          .collection('single_use_coupons')
-          .doc(code);
-      final userDocRef = FirebaseFirestore.instance
-          .collection('users')
-          .doc(user!.uid);
-
-      await FirebaseFirestore.instance.runTransaction((transaction) async {
-        final couponSnapshot = await transaction.get(couponDocRef);
-
-        if (!couponSnapshot.exists) {
-          throw Exception('wallet.codeNotRegistered'.tr());
-        }
-
-        final couponData = couponSnapshot.data()!;
-        final bool isUsed = couponData['is_used'] ?? true;
-
-        if (isUsed) {
-          throw Exception('wallet.couponAlreadyUsed'.tr());
-        }
-
-        final double discountAmount = (couponData['discount_amount'] ?? 5.0)
-            .toDouble();
-
-        final userSnapshot = await transaction.get(userDocRef);
-        final currentBalance = (userSnapshot.data()?['wallet_balance'] ?? 0)
-            .toDouble();
-
-        // 1. حرق الكارت
-        transaction.update(couponDocRef, {
-          'is_used': true,
-          'used_by_partner': user!.uid,
-          'used_at': FieldValue.serverTimestamp(),
-        });
-
-        // 2. إضافة الرصيد. last_redeemed_coupon يخبر قواعد Firestore أي
-        // كوبون تتحقق منه (عبر getAfter) قبل قبول زيادة الرصيد.
-        transaction.set(userDocRef, {
-          'wallet_balance': currentBalance + discountAmount,
-          'last_redeemed_coupon': couponDocRef.id,
-        }, SetOptions(merge: true));
-
-        // 3. تسجيل العملية
-        final newTxRef = userDocRef.collection('transactions').doc();
-        transaction.set(newTxRef, {
-          'title': 'wallet.redeemTxTitle'.tr(namedArgs: {'code': code}),
-          'amount': '+$discountAmount SAR',
-          'is_positive': true,
-          'created_at': FieldValue.serverTimestamp(),
-        });
-      });
+      // السيرفر بيحرق الكوبون ويضيف قيمته للمحفظة في عملية واحدة (مرة واحدة
+      // بس، والمنتهي بيترفض)
+      await Api.post('/v1/wash/discount-coupons/redeem', {'code': code});
 
       _couponController.clear();
       if (mounted) Navigator.pop(context); // إغلاق نافذة الإدخال
@@ -245,7 +190,7 @@ class _WalletScreenState extends State<WalletScreen> {
   Future<void> _openBarcodeScanner() async {
     final result = await Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => const QRScannerScreen()),
+      MaterialPageRoute(settings: const RouteSettings(name: '/qr_scanner'), builder: (context) => const QRScannerScreen()),
     );
 
     if (result != null && result is String) {
@@ -399,7 +344,7 @@ class _WalletScreenState extends State<WalletScreen> {
         centerTitle: true,
         automaticallyImplyLeading: false,
       ),
-      body: StreamBuilder<DocumentSnapshot>(
+      body: StreamBuilder<Map<String, dynamic>?>(
         stream: _userStream,
         builder: (context, userSnapshot) {
           if (userSnapshot.hasError) {
@@ -409,8 +354,7 @@ class _WalletScreenState extends State<WalletScreen> {
             return Center(child: CircularProgressIndicator(color: neonYellow));
           }
 
-          final userData =
-              userSnapshot.data?.data() as Map<String, dynamic>? ?? {};
+          final Map<String, dynamic> userData = userSnapshot.data ?? {};
           final double balance = (userData['wallet_balance'] ?? 0).toDouble();
           final String userName =
               userData['name'] ?? 'wallet.defaultPartnerName'.tr();
@@ -448,6 +392,7 @@ class _WalletScreenState extends State<WalletScreen> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
+                              settings: const RouteSettings(name: '/products'),
                               builder: (context) => ProductsScreen(
                                 userName: userName,
                                 userPhone: user?.phoneNumber ?? '',
@@ -610,11 +555,21 @@ class _WalletScreenState extends State<WalletScreen> {
     );
   }
 
+  /// "+10 SAR" / "-5 SAR" (السجلات القديمة كانت نص جاهز)، ونقاط التقييم "+50 نقطة".
+  String _amountLabel(Map<String, dynamic> data) {
+    final raw = data['amount'];
+    if (raw is! num) return '${raw ?? ''}';
+    final sign = data['is_positive'] == false ? '-' : '+';
+    final value = raw == raw.roundToDouble() ? raw.toInt().toString() : raw.toStringAsFixed(2);
+    if (data['kind'] == 'review_points') return '$sign$value ${'wallet.points'.tr()}';
+    return '$sign$value SAR';
+  }
+
   // ==========================================
   // تصميم سجل العمليات (Dark Theme)
   // ==========================================
   Widget _buildTransactionsList() {
-    return StreamBuilder<QuerySnapshot>(
+    return StreamBuilder<List<ApiDoc>>(
       stream: _transactionsStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
@@ -623,7 +578,7 @@ class _WalletScreenState extends State<WalletScreen> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const SizedBox();
         }
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+        if (!snapshot.hasData || snapshot.data!.isEmpty) {
           return Center(
             child: Padding(
               padding: const EdgeInsets.only(top: 40),
@@ -636,8 +591,8 @@ class _WalletScreenState extends State<WalletScreen> {
         }
 
         return Column(
-          children: snapshot.data!.docs.map((doc) {
-            final data = doc.data() as Map<String, dynamic>;
+          children: snapshot.data!.map((doc) {
+            final data = doc.data()!;
             final bool isPositive = data['is_positive'] ?? true;
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
@@ -677,7 +632,7 @@ class _WalletScreenState extends State<WalletScreen> {
                     ),
                   ),
                   Text(
-                    data['amount'] ?? '',
+                    _amountLabel(data),
                     style: TextStyle(
                       fontWeight: FontWeight.w900,
                       fontSize: 15,

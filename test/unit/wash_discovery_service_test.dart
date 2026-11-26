@@ -1,4 +1,4 @@
-import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import '../support/fake_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:lifeliensclub/services/geohash.dart';
@@ -92,7 +92,6 @@ void main() {
 
   test('shows approved washes with something to sell, nearest first', () async {
     final catalog = await WashDiscoveryService(
-      firestore: db,
     ).load(position: customer);
 
     expect(catalog.washes.map((w) => w.wash.id), ['near', 'far']);
@@ -108,7 +107,6 @@ void main() {
 
   test('packages tab follows the distance of the wash offering them', () async {
     final catalog = await WashDiscoveryService(
-      firestore: db,
     ).load(position: customer);
 
     expect(catalog.packages.map((l) => l.package.nameAr), [
@@ -119,7 +117,7 @@ void main() {
   });
 
   test('without location: still listed (by name), no distances', () async {
-    final catalog = await WashDiscoveryService(firestore: db).load();
+    final catalog = await WashDiscoveryService().load();
 
     expect(catalog.position, isNull);
     expect(catalog.washes.map((w) => w.wash.id), ['far', 'near']);
@@ -135,7 +133,6 @@ void main() {
       packages: [('j-basic', 90, true)],
     );
     final catalog = await WashDiscoveryService(
-      firestore: db,
     ).load(position: customer);
 
     expect(catalog.washes.map((w) => w.wash.id), ['near', 'far']);
@@ -146,7 +143,6 @@ void main() {
     () async {
       // عميل في تبوك — مفيش مغاسل قريبة
       final catalog = await WashDiscoveryService(
-        firestore: db,
       ).load(position: _at(28.38, 36.57));
 
       expect(catalog.washes.map((w) => w.wash.id), ['far', 'near']);

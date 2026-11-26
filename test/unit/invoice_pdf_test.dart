@@ -1,4 +1,4 @@
-import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import '../support/fake_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifeliensclub/core/invoice_pdf.dart';
 import 'package:lifeliensclub/models/invoice.dart';

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -10,6 +9,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'notification_route.dart';
+import '../services/me_service.dart';
 
 export 'notification_route.dart';
 
@@ -175,10 +175,9 @@ class PushNotificationService {
   static Future<void> _writeToken(String uid, String? token) async {
     if (token == null) return;
     try {
-      await FirebaseFirestore.instance.collection('users').doc(uid).set({
-        'fcm_token': token,
-        'last_active_at': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      // الحساب لسه ما اتعملش (أول دخول) ← السيرفر بيرفض، والتوكن بيتبعت
+      // تاني من الشاشة الرئيسية بعد استكمال البيانات
+      await MeService.update({'fcm_token': token});
     } catch (e) {
       debugPrint('❌ Failed to write FCM token for $uid: $e');
     }

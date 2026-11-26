@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/api/api_client.dart';
 
 import '../core/loyalty_utils.dart';
 
@@ -59,10 +59,9 @@ class _RateOrderSheetState extends State<RateOrderSheet> {
   }
 
   // ==========================================
-  // حفظ التقييم ومنح النقاط داخل Transaction واحدة:
-  // قراءة الطلب والتحقق من is_reviewed تتم في نفس العملية الذرّية مع
-  // الكتابة، فلا يمكن منح النقاط مرتين حتى لو ضُغط الزر مرتين أو فُتح
-  // التطبيق على جهازين في نفس الوقت.
+  // حفظ التقييم ومنح النقاط على السيرفر في عملية واحدة: الطلب لازم يكون
+  // مكتمل ومش متقيّم، فما ينفعش النقاط تتمنح مرتين حتى لو ضُغط الزر مرتين
+  // أو فُتح التطبيق على جهازين في نفس الوقت.
   // ==========================================
   Future<void> _submitReview() async {
     final user = FirebaseAuth.instance.currentUser;
@@ -70,55 +69,22 @@ class _RateOrderSheetState extends State<RateOrderSheet> {
 
     setState(() => _isSubmitting = true);
 
-    final firestore = FirebaseFirestore.instance;
-    final orderRef = firestore.collection('orders').doc(widget.orderDocId);
-    final userRef = firestore.collection('users').doc(user.uid);
     final String comment = _commentController.text.trim();
 
     try {
-      await firestore.runTransaction((transaction) async {
-        final orderSnapshot = await transaction.get(orderRef);
-        final orderData = orderSnapshot.data();
-
-        if (orderData == null || orderData['user_id'] != user.uid) {
-          throw const _ReviewException('rateOrder.orderNotFound');
-        }
-        if (!isOrderCompleted(orderData['status'] as String?)) {
-          throw const _ReviewException('rateOrder.orderNotCompleted');
-        }
-        if (orderData['is_reviewed'] == true) {
-          throw const _ReviewException('rateOrder.alreadyReviewed');
-        }
-
-        // 1. تعليم الطلب كمُقيَّم وحفظ التقييم
-        transaction.update(orderRef, {
-          'is_reviewed': true,
-          'review': {
-            'rating': _rating,
-            'comment': comment,
-            'created_at': FieldValue.serverTimestamp(),
-          },
+      try {
+        await Api.post('/v1/shop/orders/${Uri.encodeComponent(widget.orderDocId)}/review', {
+          'rating': _rating,
+          'comment': comment,
         });
-
-        // 2. إضافة النقاط للمستخدم. last_reviewed_order يخبر قواعد
-        // Firestore أي طلب تتحقق منه (عبر getAfter) قبل قبول الزيادة.
-        transaction.set(userRef, {
-          'loyalty_points': FieldValue.increment(reviewRewardPoints),
-          'last_reviewed_order': widget.orderDocId,
-        }, SetOptions(merge: true));
-
-        // 3. تسجيل العملية في سجل المحفظة
-        transaction.set(userRef.collection('transactions').doc(), {
-          'title': 'rateOrder.txTitle'.tr(
-            namedArgs: {'orderId': widget.orderShortId},
-          ),
-          'amount': 'rateOrder.txAmount'.tr(
-            namedArgs: {'points': '$reviewRewardPoints'},
-          ),
-          'is_positive': true,
-          'created_at': FieldValue.serverTimestamp(),
+      } on ApiException catch (e) {
+        throw _ReviewException(switch (e.code) {
+          'not-found' => 'rateOrder.orderNotFound',
+          'already-exists' => 'rateOrder.alreadyReviewed',
+          'failed-precondition' => 'rateOrder.orderNotCompleted',
+          _ => 'rateOrder.submitError',
         });
-      });
+      }
 
       if (mounted) Navigator.pop(context, true);
     } on _ReviewException catch (e) {

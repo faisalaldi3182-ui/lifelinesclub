@@ -1,23 +1,20 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import '../core/api/api_client.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'me_service.dart';
 import 'wash_offer_service.dart';
 
 /// عمليات الحساب التي تتجاوز تسجيل الخروج العادي.
 class AccountService {
   AccountService._();
 
-  /// يحذف حساب المستخدم الحالي نهائياً عبر Cloud Function `deleteUserAccount`
-  /// (Auth + مستنده ومجموعاته الفرعية + مستنداته التجارية في Storage)، ثم
-  /// ينظّف الجهاز. يرمي [FirebaseFunctionsException] إن فشل الحذف على السيرفر.
+  /// يحذف حساب المستخدم الحالي نهائياً من السيرفر (Auth + بياناته +
+  /// مستنداته الخاصة)، ثم ينظّف الجهاز. يرمي [ApiException] إن فشل الحذف.
   static Future<void> deleteCurrentAccount() async {
-    await FirebaseFunctions.instance
-        .httpsCallable('deleteUserAccount')
-        .call<void>();
+    await Api.delete('/v1/me');
     await _signOutAndForgetDevice();
   }
 
@@ -38,10 +35,7 @@ class AccountService {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid != null) {
       try {
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(uid)
-            .update({'fcm_token': FieldValue.delete()})
+        await MeService.update({'fcm_token': null})
             .timeout(const Duration(seconds: 4));
       } catch (e) {
         debugPrint('⚠️ Failed to clear FCM token on sign-out: $e');

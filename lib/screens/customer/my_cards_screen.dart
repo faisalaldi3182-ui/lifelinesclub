@@ -38,6 +38,7 @@ class _MyCardsScreenState extends State<MyCardsScreen> {
 
   void _open(WashCard card) => Navigator.of(context).push(
     MaterialPageRoute(
+      settings: const RouteSettings(name: '/wash_card'),
       builder: (_) => WashCardScreen(cardId: card.id, service: widget.service),
     ),
   );
@@ -51,6 +52,7 @@ class _MyCardsScreenState extends State<MyCardsScreen> {
     if (cardId == null || !mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute(
+        settings: const RouteSettings(name: '/wash_card'),
         builder: (_) => WashCardScreen(cardId: cardId, service: widget.service),
       ),
     );
@@ -100,7 +102,9 @@ class _MyCardsScreenState extends State<MyCardsScreen> {
     final past = list
         .where((c) => c.statusAt(now) != WashCardStatus.active)
         .toList();
-    final washesLeft = active.fold<int>(0, (a, c) => a + c.washesRemaining);
+    final washesLeft = active
+        .where((c) => !c.isVoucher)
+        .fold<int>(0, (a, c) => a + c.washesRemaining);
 
     return CustomScrollView(
       slivers: [

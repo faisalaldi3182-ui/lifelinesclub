@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/api/api_client.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/guest_session.dart';
@@ -42,8 +42,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
   String _selectedCategory = _kAllCategory;
   final Map<String, int> _cart = {};
 
-  late Stream<QuerySnapshot> _productsStream;
-  late Stream<QuerySnapshot> _offerRulesStream;
+  late Stream<List<ApiDoc>> _productsStream;
+  late Stream<List<ApiDoc>> _offerRulesStream;
   late bool _initialProductHandled = widget.initialProductId == null;
 
   final Color bgDark = const Color(0xFF101015);
@@ -54,13 +54,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
   @override
   void initState() {
     super.initState();
-    _productsStream = FirebaseFirestore.instance
-        .collection('products')
-        .snapshots();
-    _offerRulesStream = FirebaseFirestore.instance
-        .collection('offer_rules')
-        .where('is_active', isEqualTo: true)
-        .snapshots();
+    _productsStream = watchDocs('/v1/products', 'items', every: const Duration(minutes: 5));
+    _offerRulesStream = watchDocs('/v1/offer-rules', 'items', every: const Duration(minutes: 5))
+        .map((docs) => docs.where((d) => d.data()?['is_active'] == true).toList());
   }
 
   void _updateCart(String productId, int quantity) {
@@ -137,6 +133,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
+        settings: const RouteSettings(name: '/cart'),
         builder: (context) => CartScreen(
           cart: _cart,
           products: allProducts,
@@ -397,27 +394,27 @@ class _ProductsScreenState extends State<ProductsScreen> {
   /// زر السلة مع عدّاد المنتجات — يُعرض في الـ AppBar (صفحة مستقلة) أو في
   /// صف البحث (تبويب في الرئيسية).
   Widget _buildCartButton(int totalItems) {
-    return StreamBuilder<QuerySnapshot>(
+    return StreamBuilder<List<ApiDoc>>(
       stream: _productsStream,
       builder: (context, snapshot) {
         // فشل التحميل: الأيقونة تبقى لكن السلة معطّلة — فتحها بلا بيانات
         // المنتجات يعرض أسعاراً خاطئة.
         final bool productsFailed = snapshot.hasError;
-        final docs = snapshot.data?.docs ?? [];
+        final docs = snapshot.data ?? <ApiDoc>[];
         final List<ProductModel> allProducts = docs.map((doc) {
           return ProductModel.fromFirestore(
             doc.id,
-            doc.data() as Map<String, dynamic>,
+            doc.data()!,
           );
         }).toList();
 
-        return StreamBuilder<QuerySnapshot>(
+        return StreamBuilder<List<ApiDoc>>(
           stream: _offerRulesStream,
           builder: (context, offerRulesSnapshot) {
             final bool loadFailed =
                 productsFailed || offerRulesSnapshot.hasError;
             final List<OfferRuleModel> offerRules =
-                (offerRulesSnapshot.data?.docs ?? [])
+                (offerRulesSnapshot.data ?? <ApiDoc>[])
                     .map(OfferRuleModel.fromFirestore)
                     .toList();
 
@@ -560,7 +557,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           ),
 
           Expanded(
-            child: StreamBuilder<QuerySnapshot>(
+            child: StreamBuilder<List<ApiDoc>>(
               stream: _productsStream,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
@@ -572,11 +569,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   );
                 }
 
-                final docs = snapshot.data?.docs ?? [];
+                final docs = snapshot.data ?? <ApiDoc>[];
                 final List<ProductModel> allProducts = docs.map((doc) {
                   return ProductModel.fromFirestore(
                     doc.id,
-                    doc.data() as Map<String, dynamic>,
+                    doc.data()!,
                   );
                 }).toList();
 
@@ -623,7 +620,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   return matchesCategory && matchesSearch;
                 }).toList();
 
-                return StreamBuilder<QuerySnapshot>(
+                return StreamBuilder<List<ApiDoc>>(
                   stream: _offerRulesStream,
                   builder: (context, offerRulesSnapshot) {
                     // بدون قواعد العروض تظهر أسعار بلا خصومها — خطأ لا نخفيه.
@@ -632,7 +629,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     }
                     final Map<String, OfferRuleModel> offerRulesByTarget = {
                       for (final rule
-                          in (offerRulesSnapshot.data?.docs ?? []).map(
+                          in (offerRulesSnapshot.data ?? <ApiDoc>[]).map(
                             OfferRuleModel.fromFirestore,
                           ))
                         rule.targetProductId: rule,
@@ -1134,14 +1131,11 @@ class _CartScreenState extends State<CartScreen> {
       final String promoCode = _promoController.text.trim();
 
       if (user != null) {
-        await FirebaseFirestore.instance.collection('orders').add({
-          'user_id': user.uid,
+        await Api.post('/v1/shop/orders', {
           'items_summary': itemsSummary.trim(),
           'gifts_summary': giftsSummary.trim(),
-          'total_amount': totalItemsCount.toString(),
-          'status': 'قيد المعالجة',
+          'total_amount': totalItemsCount,
           'promo_code': promoCode,
-          'created_at': FieldValue.serverTimestamp(),
         });
       }
 

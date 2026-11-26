@@ -51,6 +51,7 @@ class _BranchFormScreenState extends State<BranchFormScreen> {
   Future<void> _pickLocation() async {
     final picked = await Navigator.of(context).push<LatLng>(
       MaterialPageRoute(
+        settings: const RouteSettings(name: '/location_picker'),
         builder: (_) => LocationPickerScreen(initial: _location),
       ),
     );

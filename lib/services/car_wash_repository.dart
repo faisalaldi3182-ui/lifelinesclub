@@ -1,41 +1,31 @@
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
-
+import '../core/api/api_client.dart';
 import '../models/car_wash_models.dart';
 
 /// إدارة صاحب المغسلة لبروفايلها العام وفروعها وباقاتها.
 ///
-/// صاحب المغسلة لا يقدر يغيّر `status` (الاعتماد قرار الأدمن)، ولا يقدر
-/// يكتب `wash_approved` على فرع/باقة بقيمة مختلفة عن حالة مغسلته — قواعد
-/// Firestore تفرض الاتنين، وهنا بنحسبها صح من البداية.
+/// صاحب المغسلة لا يقدر يغيّر حالة الاعتماد (قرار الأدمن) ولا الفئات
+/// المعتمدة — السيرفر بيفرض الاتنين.
 class CarWashRepository {
-  CarWashRepository({FirebaseFirestore? firestore, FirebaseStorage? storage})
-    : _db = firestore ?? FirebaseFirestore.instance,
-      _storage = storage ?? FirebaseStorage.instance;
+  CarWashRepository();
 
-  final FirebaseFirestore _db;
-  final FirebaseStorage _storage;
+  /// ملف المغسلة + فروعها + عناصرها في طلب واحد.
+  Stream<Map<String, dynamic>> _bundle() =>
+      liveQuery(() => Api.get('/v1/wash/profile'));
 
-  DocumentReference<Map<String, dynamic>> _wash(String washId) =>
-      _db.collection('car_washes').doc(washId);
+  Stream<CarWashProfile?> watchProfile(String washId) => _bundle().map((json) {
+    final wash = json['wash'];
+    return wash is Map
+        ? CarWashProfile.fromFirestore(ApiDoc.fromJson(Map<String, dynamic>.from(wash)))
+        : null;
+  });
 
-  Stream<CarWashProfile?> watchProfile(String washId) => _wash(washId)
-      .snapshots()
-      .map((doc) => doc.exists ? CarWashProfile.fromFirestore(doc) : null);
+  Stream<List<WashBranch>> watchBranches(String washId) => _bundle()
+      .map((json) => apiDocs(json['branches']).map(WashBranch.fromFirestore).toList());
 
-  Stream<List<WashBranch>> watchBranches(String washId) => _wash(washId)
-      .collection('branches')
-      .orderBy('created_at')
-      .snapshots()
-      .map((s) => s.docs.map(WashBranch.fromFirestore).toList());
-
-  Stream<List<WashPackage>> watchPackages(String washId) => _wash(washId)
-      .collection('packages')
-      .orderBy('created_at')
-      .snapshots()
-      .map((s) => s.docs.map(WashPackage.fromFirestore).toList());
+  Stream<List<WashPackage>> watchPackages(String washId) => _bundle()
+      .map((json) => apiDocs(json['packages']).map(WashPackage.fromFirestore).toList());
 
   /// أول حفظ يُنشئ البروفايل بحالة "قيد المراجعة"؛ بعدها تحديث البيانات فقط.
   Future<void> saveProfile(
@@ -46,49 +36,34 @@ class CarWashRepository {
     required String logoUrl,
     required String coverUrl,
     required bool isOpen,
-  }) async {
-    final ref = _wash(washId);
-    final data = {
-      'name': name,
-      'description': description,
-      'phone': phone,
-      'logo_url': logoUrl,
-      'cover_url': coverUrl,
-      'is_open': isOpen,
-      'updated_at': FieldValue.serverTimestamp(),
-    };
-    final exists = (await ref.get()).exists;
-    if (exists) {
-      await ref.update(data);
-    } else {
-      await ref.set({
-        ...data,
-        'owner_uid': washId,
-        'status': 'pending',
-        'created_at': FieldValue.serverTimestamp(),
-      });
-    }
-  }
+  }) => Api.put('/v1/wash/profile', {
+    'name': name,
+    'description': description,
+    'phone': phone,
+    'logo_url': logoUrl,
+    'cover_url': coverUrl,
+    'is_open': isOpen,
+  });
 
-  Future<void> setOpen(String washId, {required bool isOpen}) => _wash(
-    washId,
-  ).update({'is_open': isOpen, 'updated_at': FieldValue.serverTimestamp()});
+  /// المركز بيطلب فئات (زيوت / كفرات ...) — الإدارة بتعتمدها.
+  Future<void> requestCategories(String washId, List<String> categories) =>
+      Api.put('/v1/wash/profile/categories', {'categories': categories});
 
-  /// رفع لوجو/غلاف المغسلة — مسار عام القراءة، والكتابة لصاحبها فقط.
+  Future<void> setOpen(String washId, {required bool isOpen}) =>
+      Api.patch('/v1/wash/profile/open', {'is_open': isOpen});
+
+  /// رفع لوجو/غلاف/صورة عنصر للمغسلة — مسار عام القراءة، والكتابة لصاحبها.
+  /// [kind]: logo | cover | item | offer.
   Future<String> uploadImage(String washId, File file, String kind) async {
-    final ext = file.path.split('.').last.toLowerCase();
-    final ref = _storage.ref(
-      'car_wash_media/$washId/${kind}_${DateTime.now().millisecondsSinceEpoch}.$ext',
-    );
-    await ref.putFile(
-      file,
-      SettableMetadata(contentType: ext == 'png' ? 'image/png' : 'image/jpeg'),
-    );
-    return ref.getDownloadURL();
+    final serverKind = switch (kind) {
+      'logo' => 'wash_logo',
+      'cover' => 'wash_cover',
+      'offer' => 'wash_offer',
+      _ => 'wash_item',
+    };
+    final res = await Api.uploadFile(serverKind, file);
+    return '${res['url']}';
   }
-
-  Future<bool> _isApproved(String washId) async =>
-      (await _wash(washId).get()).data()?['status'] == 'approved';
 
   Future<void> saveBranch(
     String washId, {
@@ -100,11 +75,8 @@ class CarWashRepository {
     required String phone,
     required String workingHours,
     required bool isActive,
-  }) async {
-    final branches = _wash(washId).collection('branches');
+  }) {
     final data = {
-      'wash_id': washId,
-      'wash_approved': await _isApproved(washId),
       'name': name,
       'address': address,
       'latitude': latitude,
@@ -112,17 +84,13 @@ class CarWashRepository {
       'phone': phone,
       'working_hours': workingHours,
       'is_active': isActive,
-      'updated_at': FieldValue.serverTimestamp(),
     };
-    if (branchId == null) {
-      await branches.add({...data, 'created_at': FieldValue.serverTimestamp()});
-    } else {
-      await branches.doc(branchId).update(data);
-    }
+    if (branchId == null) return Api.post('/v1/wash/branches', data);
+    return Api.put('/v1/wash/branches/${Uri.encodeComponent(branchId)}', data);
   }
 
   Future<void> deleteBranch(String washId, String branchId) =>
-      _wash(washId).collection('branches').doc(branchId).delete();
+      Api.delete('/v1/wash/branches/${Uri.encodeComponent(branchId)}');
 
   Future<void> savePackage(
     String washId, {
@@ -139,11 +107,30 @@ class CarWashRepository {
     required BranchScope branchScope,
     required bool requiresPlate,
     required bool isActive,
-  }) async {
-    final packages = _wash(washId).collection('packages');
+    ItemKind kind = ItemKind.package,
+    String serviceCategory = 'wash',
+    String brand = '',
+    Map<String, String> specs = const {},
+    List<String> imageUrls = const [],
+    bool installmentEnabled = true,
+    int? maxQuantity,
+    double? originalPrice,
+    DateTime? startsAt,
+    DateTime? endsAt,
+    List<String> includes = const [],
+  }) {
     final data = {
-      'wash_id': washId,
-      'wash_approved': await _isApproved(washId),
+      'kind': kind.name,
+      'service_category': serviceCategory,
+      'brand': brand,
+      'specs': specs,
+      'image_urls': imageUrls,
+      'installment_enabled': installmentEnabled,
+      'max_quantity': maxQuantity,
+      'original_price': originalPrice,
+      'starts_at': startsAt?.toUtc().toIso8601String(),
+      'ends_at': endsAt?.toUtc().toIso8601String(),
+      'includes': includes,
       'name_ar': nameAr,
       'name_en': nameEn,
       'description_ar': descriptionAr,
@@ -156,13 +143,9 @@ class CarWashRepository {
       'branch_scope': branchScope.name,
       'requires_plate': requiresPlate,
       'is_active': isActive,
-      'updated_at': FieldValue.serverTimestamp(),
     };
-    if (packageId == null) {
-      await packages.add({...data, 'created_at': FieldValue.serverTimestamp()});
-    } else {
-      await packages.doc(packageId).update(data);
-    }
+    if (packageId == null) return Api.post('/v1/wash/items', data);
+    return Api.put('/v1/wash/items/${Uri.encodeComponent(packageId)}', data);
   }
 
   /// الباقة لا تُحذف لو اتباعت (الكروت بتشير لها) — الإيقاف يخفيها بس.
@@ -170,8 +153,7 @@ class CarWashRepository {
     String washId,
     String packageId, {
     required bool isActive,
-  }) => _wash(washId).collection('packages').doc(packageId).update({
+  }) => Api.patch('/v1/wash/items/${Uri.encodeComponent(packageId)}/active', {
     'is_active': isActive,
-    'updated_at': FieldValue.serverTimestamp(),
   });
 }

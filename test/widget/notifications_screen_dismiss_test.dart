@@ -1,5 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import '../support/fake_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifeliensclub/screens/notifications_screen.dart';
 
@@ -12,7 +11,7 @@ void main() {
   testWidgets('swiping a notification deletes it for this user only', (
     tester,
   ) async {
-    final firestore = FakeFirebaseFirestore();
+    final firestore = FakeFirebaseFirestore(uid: 'user-1');
     final dismissedDoc = await firestore.collection('notifications').add({
       'title': 'Flash sale is live now! ⚡',
       'body': 'Get 50% off washing and polishing supplies for 24 hours only.',
@@ -30,7 +29,7 @@ void main() {
 
     await pumpLocalized(
       tester,
-      NotificationsScreen(userId: 'user-1', firestore: firestore),
+      NotificationsScreen(userId: 'user-1'),
     );
 
     expect(find.text('Flash sale is live now! ⚡'), findsOneWidget);

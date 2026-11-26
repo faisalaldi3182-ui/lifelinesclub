@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../services/me_service.dart';
 import 'package:shared_preferences/shared_preferences.dart'; // إضافة الحزمة
 import '../core/access_policy.dart';
 import '../core/guest_session.dart';
@@ -47,7 +48,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _otpController = TextEditingController();
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   // ==========================================
   // ألوان التصميم الفخم (Dark Neon)
@@ -235,16 +235,13 @@ class _LoginScreenState extends State<LoginScreen> {
           DateTime.now().toIso8601String(),
         );
 
-        DocumentSnapshot userDoc = await _firestore
-            .collection('users')
-            .doc(user.uid)
-            .get();
+        final Map<String, dynamic>? userDoc = await MeService.load();
 
         // B2B: حسابات العملاء القديمة تُمنع من الدخول (انظر AccessPolicy).
         // الحساب الجديد (بلا مستند) يكمل التسجيل كمغسلة تلقائياً.
-        if (userDoc.exists) {
-          final data = userDoc.data() as Map<String, dynamic>?;
-          if (!AccessPolicy.canUseApp(data?['role'] as String?)) {
+        if (userDoc != null) {
+          final data = userDoc;
+          if (!AccessPolicy.canUseApp(data['role'] as String?)) {
             if (!mounted) return;
             setState(() {
               _isLoading = false;
@@ -260,15 +257,16 @@ class _LoginScreenState extends State<LoginScreen> {
         if (mounted) {
           setState(() => _isLoading = false);
 
-          if (userDoc.exists) {
+          if (userDoc != null) {
             Navigator.pushReplacement(
               context,
-              MaterialPageRoute(builder: (context) => const HomeScreen()),
+              MaterialPageRoute(settings: const RouteSettings(name: '/home'), builder: (context) => const HomeScreen()),
             );
           } else {
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(
+                settings: const RouteSettings(name: '/complete_profile'),
                 builder: (context) => const CompleteProfileScreen(),
               ),
             );
@@ -314,6 +312,7 @@ class _LoginScreenState extends State<LoginScreen> {
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(
+            settings: const RouteSettings(name: '/static_info'),
             builder: (_) =>
                 StaticInfoScreen(title: titleKey.tr(), contentKey: contentKey),
           ),
@@ -429,7 +428,7 @@ class _LoginScreenState extends State<LoginScreen> {
     await GuestSession.enter();
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (context) => const HomeScreen()),
+      MaterialPageRoute(settings: const RouteSettings(name: '/home'), builder: (context) => const HomeScreen()),
       (route) => false,
     );
   }

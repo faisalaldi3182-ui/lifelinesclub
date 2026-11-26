@@ -5,21 +5,21 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/api/api_client.dart';
+import '../services/me_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/account_service.dart';
 import '../core/access_policy.dart';
 import '../core/guest_session.dart';
 import '../core/home_layout.dart';
 import '../core/loyalty_utils.dart';
+import '../core/route_names.dart';
 import '../core/push_notification_service.dart';
 import '../models/product_model.dart';
 import '../services/notification_repository.dart';
 import '../widgets/dynamic_banner_slider.dart';
 import '../widgets/guest_gate.dart';
 import '../widgets/home_sections.dart';
-import 'admin/admin_dashboard_screen.dart';
-import 'admin/admin_guard.dart';
 
 // استدعاء جميع شاشات التطبيق
 import 'login_screen.dart';
@@ -72,7 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // الاستماع لمستند المستخدم مباشرة حتى تظهر النقاط/الرصيد/اللقب فور
   // تغيّرها (بعد تقييم طلب، شحن المحفظة، أو اكتمال طلب من Cloud Function)
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userDocSub;
+  StreamSubscription<Map<String, dynamic>?>? _userDocSub;
   bool _userSessionInitialized = false;
 
   int _unreadNotificationsCount = 0;
@@ -83,11 +83,8 @@ class _HomeScreenState extends State<HomeScreen> {
   // الكنترولر الخاص بسلايدر المنتجات 3D
   late PageController _pageController;
 
-  final Stream<QuerySnapshot> _popularProductsStream = FirebaseFirestore
-      .instance
-      .collection('products')
-      .limit(10)
-      .snapshots();
+  final Stream<List<ApiDoc>> _popularProductsStream =
+      watchDocs('/v1/products', 'items', take: 10, every: const Duration(minutes: 5));
 
   // ألوان التصميم
   final Color bgColor = const Color(0xFF0A0710);
@@ -136,25 +133,22 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     _userDocSub?.cancel();
-    _userDocSub = FirebaseFirestore.instance
-        .collection('users')
-        .doc(user!.uid)
-        .snapshots()
+    _userDocSub = MeService.watch()
         .listen(
           (userDoc) {
             if (!mounted) return;
-            if (!userDoc.exists) {
+            if (userDoc == null) {
               setState(() {
                 isLoading = false;
                 _profileMissing = true;
               });
               return;
             }
-            final data = userDoc.data();
+            final data = userDoc;
 
             // B2B: جلسة محفوظة لحساب عميل قديم تمر من AuthWrapper مباشرة إلى
             // هنا دون شاشة الدخول — نفس فحص LoginScreen (انظر AccessPolicy).
-            if (!AccessPolicy.canUseApp(data?['role'] as String?)) {
+            if (!AccessPolicy.canUseApp(data['role'] as String?)) {
               _blockAccount();
               return;
             }
@@ -162,11 +156,11 @@ class _HomeScreenState extends State<HomeScreen> {
             setState(() {
               _profileMissing = false;
               _profileLoadFailed = false;
-              userName = data?['name'] ?? 'home.defaultUserName'.tr();
-              userRole = data?['role'] ?? 'customer';
-              walletBalance = (data?['wallet_balance'] ?? 0).toDouble();
-              completedOrders = readCount(data?['completed_orders']);
-              loyaltyPoints = readCount(data?['loyalty_points']);
+              userName = data['name'] ?? 'home.defaultUserName'.tr();
+              userRole = data['role'] ?? 'customer';
+              walletBalance = (data['wallet_balance'] ?? 0).toDouble();
+              completedOrders = readCount(data['completed_orders']);
+              loyaltyPoints = readCount(data['loyalty_points']);
               isLoading = false;
             });
 
@@ -193,10 +187,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _refreshUserData() async {
     if (user == null) return;
     try {
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user!.uid)
-          .get(const GetOptions(source: Source.server));
+      // كل القوايم المفتوحة (منها بيانات الحساب) تتحدّث دلوقتي
+      Api.notifyChanged('/v1/me');
     } catch (_) {}
   }
 
@@ -231,6 +223,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(
+            settings: const RouteSettings(name: '/offers'),
             builder: (context) => OffersScreen(userRole: userRole),
           ),
         );
@@ -272,8 +265,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _push(Widget screen) =>
-      Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  void _push(Widget screen) => Navigator.push(
+    context,
+    MaterialPageRoute(
+      settings: RouteSettings(name: screenRouteName(screen)),
+      builder: (_) => screen,
+    ),
+  );
 
   void _pushIf(String? id, Widget Function(String id) builder) {
     if (id == null || id.isEmpty) return;
@@ -294,6 +292,7 @@ class _HomeScreenState extends State<HomeScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
+        settings: const RouteSettings(name: '/notifications'),
         builder: (context) => NotificationsScreen(
           userId: user!.uid,
           userRole: userRole,
@@ -306,7 +305,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _showWalletDetails() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => const WalletScreen()),
+      MaterialPageRoute(settings: const RouteSettings(name: '/wallet'), builder: (context) => const WalletScreen()),
     );
     // لا حاجة لإعادة الجلب: _userDocSub يلتقط تغيّر الرصيد تلقائياً
   }
@@ -376,7 +375,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const LoginScreen()),
+          MaterialPageRoute(settings: const RouteSettings(name: '/login'), builder: (context) => const LoginScreen()),
         );
       }
     }
@@ -388,6 +387,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // المنيو العائم بيترجم بـ .tr() — السطر ده بيعيد رسمه أول ما اللغة تتغيّر
+    context.locale;
     if (!isLoading && (_profileMissing || _profileLoadFailed)) {
       return _buildAccountProblemView();
     }
@@ -413,7 +414,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onSignIn: () => openLoginFromGuest(context),
       onLogout: _logout,
       onAccountDeleted: () => Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (context) => const LoginScreen()),
+        MaterialPageRoute(settings: const RouteSettings(name: '/login'), builder: (context) => const LoginScreen()),
         (route) => false,
       ),
     );
@@ -572,13 +573,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         if (userRole == 'admin') ...[
                           _buildHeaderIcon(
                             icon: Icons.admin_panel_settings_rounded,
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const AdminGuard(
-                                  child: AdminDashboardScreen(),
-                                ),
-                              ),
+                            // الإدارة كلها في لوحة التحكم على الويب
+                            onTap: () => launchUrl(
+                              Uri.parse('https://admin.lifelinesclub.com'),
+                              mode: LaunchMode.externalApplication,
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -714,6 +712,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(
+        settings: const RouteSettings(name: '/login'),
         builder: (context) => const LoginScreen(showBusinessOnlyNotice: true),
       ),
       (route) => false,
@@ -723,7 +722,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _goToCompleteProfile() {
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (context) => const CompleteProfileScreen()),
+      MaterialPageRoute(settings: const RouteSettings(name: '/complete_profile'), builder: (context) => const CompleteProfileScreen()),
     );
   }
 
@@ -740,7 +739,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(builder: (context) => const LoginScreen()),
+      MaterialPageRoute(settings: const RouteSettings(name: '/login'), builder: (context) => const LoginScreen()),
       (route) => false,
     );
   }
@@ -904,7 +903,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _build3DPopularProducts() {
     return SizedBox(
       height: 280,
-      child: StreamBuilder<QuerySnapshot>(
+      child: StreamBuilder<List<ApiDoc>>(
         stream: _popularProductsStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -913,7 +912,7 @@ class _HomeScreenState extends State<HomeScreen> {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return Center(child: CircularProgressIndicator(color: neonColor));
           }
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          if (!snapshot.hasData || snapshot.data!.isEmpty) {
             return Center(
               child: Text(
                 'home.noProducts'.tr(),
@@ -922,7 +921,7 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           }
 
-          final products = snapshot.data!.docs;
+          final products = snapshot.data!;
           final String languageCode = context.locale.languageCode;
 
           return PageView.builder(
@@ -958,11 +957,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildProductCard(DocumentSnapshot doc, String languageCode) {
-    final product = ProductModel.fromFirestore(
-      doc.id,
-      doc.data() as Map<String, dynamic>,
-    );
+  Widget _buildProductCard(ApiDoc doc, String languageCode) {
+    final product = ProductModel.fromFirestore(doc.id, doc.data()!);
     final String name = product.name(languageCode).isEmpty
         ? 'home.unknownProduct'.tr()
         : product.name(languageCode);
@@ -976,6 +972,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(
+            settings: const RouteSettings(name: '/products'),
             builder: (context) => ProductsScreen(
               userName: userName,
               userPhone: user?.phoneNumber ?? '',
@@ -1191,6 +1188,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
+              settings: const RouteSettings(name: '/offers'),
               builder: (context) => OffersScreen(userRole: userRole),
             ),
           ),

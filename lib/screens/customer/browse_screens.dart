@@ -33,7 +33,7 @@ class _AllWashesScreenState extends State<AllWashesScreen> {
   @override
   Widget build(BuildContext context) {
     final q = _search.text.trim().toLowerCase();
-    final washes = widget.catalog.washes
+    final washes = widget.catalog.washCenters
         .where((w) => q.isEmpty || w.wash.name.toLowerCase().contains(q))
         .toList();
     return Scaffold(
@@ -41,7 +41,7 @@ class _AllWashesScreenState extends State<AllWashesScreen> {
       appBar: CUi.appBar(
         context,
         'browse.allWashes'.tr(
-          namedArgs: {'n': '${widget.catalog.washes.length}'},
+          namedArgs: {'n': '${widget.catalog.washCenters.length}'},
         ),
       ),
       body: CustomScrollView(
@@ -71,6 +71,7 @@ class _AllWashesScreenState extends State<AllWashesScreen> {
                 item: washes[i],
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
+                    settings: const RouteSettings(name: '/wash_details'),
                     builder: (_) => WashDetailsScreen(item: washes[i]),
                   ),
                 ),
@@ -230,6 +231,7 @@ class _AllPackagesScreenState extends State<AllPackagesScreen> {
                   wash: listings[i].wash,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
+                      settings: const RouteSettings(name: '/package_details'),
                       builder: (_) => PackageDetailsScreen(
                         package: listings[i].package,
                         wash: listings[i].wash,

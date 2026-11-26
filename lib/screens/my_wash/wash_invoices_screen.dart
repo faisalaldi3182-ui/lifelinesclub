@@ -254,6 +254,7 @@ class _InvoiceList extends StatelessWidget {
               child: ListTile(
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
+                    settings: const RouteSettings(name: '/invoice'),
                     builder: (_) => InvoiceScreen(invoiceId: i.id),
                   ),
                 ),

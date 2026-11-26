@@ -1,6 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:lifeliensclub/core/api/api_doc.dart';
 
 import 'car_wash_models.dart';
+import 'service_category.dart';
 
 /// حالة الكارت الفعلية (الانتهاء بيتحسب من التاريخ، نفس منطق السيرفر).
 enum WashCardStatus { active, usedUp, expired, cancelled }
@@ -36,7 +37,19 @@ class WashCard {
     this.customerName = '',
     this.customerPhone = '',
     this.price = 0,
+    this.itemKind = ItemKind.package,
+    this.serviceCategory = 'wash',
+    this.quantity = 1,
+    this.imageUrl,
   });
+
+  /// باقة (كارت بعدد مرات) أو قسيمة (منتج / عرض — مرة واحدة).
+  final ItemKind itemKind;
+  final String serviceCategory;
+  final int quantity;
+  final String? imageUrl;
+
+  bool get isVoucher => itemKind != ItemKind.package;
 
   final String id;
   final String washId;
@@ -96,9 +109,9 @@ class WashCard {
     return WashCardStatus.active;
   }
 
-  factory WashCard.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+  factory WashCard.fromFirestore(ApiDoc doc) {
     final d = doc.data() ?? const <String, dynamic>{};
-    DateTime? date(Object? v) => v is Timestamp ? v.toDate() : null;
+    DateTime? date(Object? v) => apiDate(v);
     int count(Object? v) => v is num ? v.toInt() : 0;
     return WashCard(
       id: doc.id,
@@ -127,6 +140,10 @@ class WashCard {
       customerName: (d['customer_name'] ?? '').toString(),
       customerPhone: (d['customer_phone'] ?? '').toString(),
       price: d['price'] is num ? (d['price'] as num).toDouble() : 0,
+      itemKind: parseItemKind(d['item_kind']),
+      serviceCategory: (d['service_category'] ?? 'wash').toString(),
+      quantity: d['quantity'] is num ? (d['quantity'] as num).toInt() : 1,
+      imageUrl: d['image_url']?.toString(),
     );
   }
 }
@@ -166,19 +183,19 @@ class WashRedemption {
   final bool simulated;
 
   factory WashRedemption.fromFirestore(
-    DocumentSnapshot<Map<String, dynamic>> doc,
+    ApiDoc doc,
   ) {
     final d = doc.data() ?? const <String, dynamic>{};
     final at = d['at'];
     return WashRedemption(
-      at: at is Timestamp ? at.toDate() : null,
+      at: apiDate(at),
       branchName: (d['branch_name'] ?? '').toString(),
       remainingAfter: d['remaining_after'] is num
           ? (d['remaining_after'] as num).toInt()
           : 0,
       simulated: d['simulated'] == true,
       washName: (d['wash_name'] ?? '').toString(),
-      cardId: doc.reference.parent.parent?.id ?? '',
+      cardId: '${doc.data()?['card_id'] ?? ''}',
       isCoupon: d['source'] == 'coupon',
       washValue: d['wash_value'] is num
           ? (d['wash_value'] as num).toDouble()

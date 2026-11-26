@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:lifeliensclub/core/api/api_doc.dart';
 
 /// Firestore string values for `offer_type`.
 class OfferType {
@@ -49,9 +49,9 @@ class OfferModel {
 
   bool get isExpired => endDate.isBefore(DateTime.now());
 
-  factory OfferModel.fromFirestore(QueryDocumentSnapshot<Object?> doc) {
+  factory OfferModel.fromFirestore(ApiDoc doc) {
     final data =
-        (doc.data() as Map<String, dynamic>?) ?? const <String, dynamic>{};
+        doc.data() ?? const <String, dynamic>{};
 
     String? stringOrNull(Object? value) {
       if (value is! String) return null;
@@ -60,9 +60,7 @@ class OfferModel {
     }
 
     DateTime? dateTimeOrNull(Object? value) {
-      if (value is Timestamp) return value.toDate();
-      if (value is String) return DateTime.tryParse(value);
-      return null;
+      return apiDate(value);
     }
 
     return OfferModel(

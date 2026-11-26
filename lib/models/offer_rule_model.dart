@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:lifeliensclub/core/api/api_doc.dart';
 
 /// A "Buy X, Get Y" wholesale incentive rule (Smart Offers / B2B) — e.g.
 /// "buy 10 car shampoo, get 1 tire polish free". Drives two things on
@@ -23,9 +23,9 @@ class OfferRuleModel {
   final String titleAr;
   final String titleEn;
 
-  factory OfferRuleModel.fromFirestore(QueryDocumentSnapshot<Object?> doc) {
+  factory OfferRuleModel.fromFirestore(ApiDoc doc) {
     final data =
-        (doc.data() as Map<String, dynamic>?) ?? const <String, dynamic>{};
+        doc.data() ?? const <String, dynamic>{};
 
     int asInt(Object? value, {int fallback = 1}) {
       if (value is int) return value;

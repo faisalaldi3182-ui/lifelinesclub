@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/api/api_client.dart';
 import '../../models/car_wash_models.dart';
 import '../../models/wash_card.dart';
 import '../../models/wash_offer.dart';
@@ -17,6 +17,7 @@ import '../../widgets/info_tip.dart';
 import '../my_wash/wash_ui.dart';
 import 'customer_ui.dart';
 import 'customer_widgets.dart';
+import 'marketplace_widgets.dart' show ItemThumb, itemMetaLine;
 import 'wallet_card.dart';
 import 'wash_card_screen.dart';
 
@@ -28,7 +29,9 @@ Future<void> showCheckoutSheet(
   required NearbyWash wash,
   required VehicleSize size,
   String? plate,
+  String? vehicleId,
   WashOffer? offer,
+  int quantity = 1,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -42,7 +45,9 @@ Future<void> showCheckoutSheet(
       wash: wash,
       size: size,
       initialPlate: plate,
+      vehicleId: vehicleId,
       offer: offer,
+      quantity: quantity,
     ),
   );
 }
@@ -71,9 +76,14 @@ class CheckoutSheet extends StatefulWidget {
     required this.wash,
     required this.size,
     this.initialPlate,
+    this.vehicleId,
     this.offer,
     this.orderService,
+    this.quantity = 1,
   });
+
+  /// كمية المنتج (كفرات مثلاً) — الباقة دايماً 1.
+  final int quantity;
 
   final WashPackage package;
   final NearbyWash wash;
@@ -81,6 +91,10 @@ class CheckoutSheet extends StatefulWidget {
 
   /// لوحة السيارة اللي العميل اختارها من "سياراتي".
   final String? initialPlate;
+
+  /// السيارة من "سياراتي" — السيرفر بينسخ تفاصيلها على الكارت عشان المغسلة
+  /// تشوفها وهي بتمسح.
+  final String? vehicleId;
 
   /// عرض خصم من المغسلة — السعر النهائي بيتحسب في السيرفر برضه.
   final WashOffer? offer;
@@ -107,11 +121,26 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
   CheckoutSession? _session;
   StreamSubscription<String>? _statusSub;
 
-  double get _fullPrice =>
-      widget.package.prices.firstWhere((p) => p.size == widget.size).price;
+  SizePrice get _sizePrice =>
+      widget.package.prices.firstWhere((p) => p.size == widget.size);
+
+  /// طرق الدفع المتاحة: من غير تابي وتمارا لو المركز قافل التقسيط.
+  List<_PayMethod> get _available => [
+    for (final m in _methods)
+      if (widget.package.installmentEnabled ||
+          !kInstallmentMethods.contains(m.key))
+        m,
+  ];
+
+  int get _qty => widget.package.isPackage ? 1 : widget.quantity;
+
+  /// سعر الكاش أو التقسيط حسب طريقة الدفع المختارة × الكمية (السيرفر
+  /// بيحسبه برضه).
+  double get _fullPrice => _sizePrice.priceFor(_method) * _qty;
 
   WashOffer? get _offer =>
-      widget.offer != null &&
+      widget.package.isPackage &&
+          widget.offer != null &&
           widget.offer!.isLive &&
           widget.offer!.appliesTo(widget.package.id, size: widget.size.key)
       ? widget.offer
@@ -120,6 +149,13 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
   double get _price => _offer?.discountedPrice(_fullPrice) ?? _fullPrice;
 
   String get _amount => '${formatPrice(_price)} ${'carWash.currency'.tr()}';
+
+  /// السعر النهائي (بعد العرض) لو العميل دفع بطريقة [method].
+  String _priceLabel(String method) {
+    final base = _sizePrice.priceFor(method) * _qty;
+    final price = _offer?.discountedPrice(base) ?? base;
+    return '${formatPrice(price)} ${'carWash.currency'.tr()}';
+  }
 
   @override
   void dispose() {
@@ -143,6 +179,11 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
         plate: widget.package.requiresPlate ? _plate.text : null,
         method: _method,
         offerId: _offer?.id,
+        quantity: _qty,
+        // اللوحة لو اتغيّرت يدوي ما تبقاش نفس السيارة المحفوظة
+        vehicleId: _plate.text.trim() == (widget.initialPlate ?? '').trim()
+            ? widget.vehicleId
+            : null,
       );
       _session = session;
       await _statusSub?.cancel();
@@ -164,11 +205,11 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
         _step = _Step.waiting;
       });
       await _openPaymentPage();
-    } on FirebaseFunctionsException catch (e) {
+    } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e.message ?? 'checkout.error'.tr();
+        _error = (e.message.isEmpty ? 'checkout.error'.tr() : e.message);
       });
     } catch (_) {
       if (!mounted) return;
@@ -200,6 +241,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
     navigator.pop();
     navigator.push(
       MaterialPageRoute(
+        settings: const RouteSettings(name: '/wash_card'),
         builder: (_) => WashCardScreen(cardId: session.orderId),
       ),
     );
@@ -275,7 +317,10 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
               children: [
                 Row(
                   children: [
-                    WashesChip(count: package.washesCount, size: 44),
+                    if (package.isPackage)
+                      WashesChip(count: package.washesCount, size: 44)
+                    else
+                      ItemThumb(item: package, size: 44),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -313,13 +358,19 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                _Row('checkout.size'.tr(), widget.size.labelKey.tr()),
-                _Row(
-                  'checkout.washes'.tr(),
-                  'carWash.package.washesSummary'.tr(
-                    namedArgs: {'n': '${package.washesCount}'},
+                if (package.isPackage) ...[
+                  _Row('checkout.size'.tr(), widget.size.labelKey.tr()),
+                  _Row(
+                    'checkout.washes'.tr(),
+                    'carWash.package.washesSummary'.tr(
+                      namedArgs: {'n': '${package.washesCount}'},
+                    ),
                   ),
-                ),
+                ] else ...[
+                  if (itemMetaLine(package).isNotEmpty)
+                    _Row('marketplace.details'.tr(), itemMetaLine(package)),
+                  _Row('marketplace.quantity'.tr(), '$_qty'),
+                ],
                 _Row('packageScreen.validity'.tr(), validityLabel(package)),
                 if (_offer?.isBonus == true)
                   _Row('washOffer.bonusRow'.tr(), offerGiftOf(_offer!)),
@@ -332,6 +383,14 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                 Row(
                   children: [
                     Text('checkout.total'.tr(), style: CText.caption),
+                    if (_sizePrice.hasDistinctInstallment &&
+                        kInstallmentMethods.contains(_method)) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        '(${'checkout.installmentPriceNote'.tr()})',
+                        style: CText.micro,
+                      ),
+                    ],
                     const Spacer(),
                     Text(_amount, style: CText.price.copyWith(fontSize: 18)),
                   ],
@@ -392,13 +451,26 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
           const SizedBox(height: 16),
           Text('checkout.payWith'.tr(), style: CText.title),
           const SizedBox(height: 8),
-          for (final m in _methods)
+          for (final m in _available)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: _MethodTile(
                 method: m,
                 selected: _method == m.key,
+                // سعر كل طريقة ظاهر جنبها لما سعر التقسيط مختلف عن الكاش
+                price: _sizePrice.hasDistinctInstallment &&
+                        package.installmentEnabled
+                    ? _priceLabel(m.key)
+                    : null,
                 onTap: () => setState(() => _method = m.key),
+              ),
+            ),
+          if (!package.installmentEnabled)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                'marketplace.noInstallment'.tr(),
+                style: CText.micro,
               ),
             ),
           const SizedBox(height: 4),
@@ -572,11 +644,15 @@ class _MethodTile extends StatelessWidget {
     required this.method,
     required this.selected,
     required this.onTap,
+    this.price,
   });
 
   final _PayMethod method;
   final bool selected;
   final VoidCallback onTap;
+
+  /// سعر الباقة بالطريقة دي (بيظهر لما الكاش والتقسيط مختلفين).
+  final String? price;
 
   @override
   Widget build(BuildContext context) {
@@ -617,6 +693,16 @@ class _MethodTile extends StatelessWidget {
                   ],
                 ),
               ),
+              if (price != null) ...[
+                Text(
+                  price!,
+                  style: CText.title.copyWith(
+                    fontSize: 12.5,
+                    color: selected ? WashUi.neon : WashUi.dim,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
               Icon(
                 selected
                     ? Icons.radio_button_checked_rounded

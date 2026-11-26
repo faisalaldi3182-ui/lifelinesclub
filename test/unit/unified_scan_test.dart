@@ -1,4 +1,4 @@
-import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import '../support/fake_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifeliensclub/screens/my_wash/unified_scan.dart';
 
@@ -14,17 +14,17 @@ void main() {
 
       // QR الكارت دايماً بالبادئة — كارت من غير ما نسأل قاعدة البيانات
       expect(
-        await resolveScanTarget('LLWC:abcdefghijklmnopqrstuvwx', firestore: db),
+        await resolveScanTarget('LLWC:abcdefghijklmnopqrstuvwx'),
         ScanTarget.washCard,
       );
       // كوبون خصم موجود (حتى لو اتمسح بمسافات أو حروف صغيرة)
       expect(
-        await resolveScanTarget(' k7qm3xpa ', firestore: db),
+        await resolveScanTarget(' k7qm3xpa '),
         ScanTarget.discountCoupon,
       );
       // مش كوبون ← يتدوّر عليه ككود كارت قصير
       expect(
-        await resolveScanTarget('ABCD2345', firestore: db),
+        await resolveScanTarget('ABCD2345'),
         ScanTarget.washCard,
       );
     },

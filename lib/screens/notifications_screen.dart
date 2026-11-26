@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 
@@ -12,7 +11,6 @@ class NotificationsScreen extends StatefulWidget {
     required this.userId,
     this.userRole = 'customer',
     this.joinedAt,
-    this.firestore,
   });
 
   final String userId;
@@ -20,7 +18,6 @@ class NotificationsScreen extends StatefulWidget {
 
   /// تاريخ انضمام المستخدم — الإشعارات الأقدم منه لا تُجلب.
   final DateTime? joinedAt;
-  final FirebaseFirestore? firestore;
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
@@ -33,12 +30,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     userId: widget.userId,
     userRole: widget.userRole,
     joinedAt: widget.joinedAt,
-    firestore: widget.firestore,
   );
   late final Stream<List<NotificationModel>> _feed = _repository.watchFeed();
 
   // Dismissible يتطلب إزالة العنصر من الشجرة فوراً، قبل أن يعكس الـ stream
-  // كتابة Firestore — هذه المعرفات تُستبعد مؤقتاً من العرض.
+  // التعديل على السيرفر — هذه المعرفات تُستبعد مؤقتاً من العرض.
   final Set<String> _dismissedIds = {};
 
   // ==========================================

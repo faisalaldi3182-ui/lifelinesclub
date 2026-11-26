@@ -2,9 +2,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
-import 'package:image_picker/image_picker.dart';
+import '../core/api/api_client.dart';
+import '../services/me_service.dart';
+import '../core/image_limits.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 // الحزم الجديدة لاختيار الملفات وعرض الـ PDF
@@ -75,15 +75,11 @@ class _EditBusinessProfileScreenState extends State<EditBusinessProfileScreen> {
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
       try {
-        DocumentSnapshot doc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .get();
-        if (doc.exists) {
-          final data = doc.data() as Map<String, dynamic>;
-          if (data.containsKey('business_details')) {
+        final data = await MeService.load();
+        if (data != null) {
+          if (data['business_details'] is Map) {
             final businessData =
-                data['business_details'] as Map<String, dynamic>;
+                Map<String, dynamic>.from(data['business_details'] as Map);
             if (mounted) {
               setState(() {
                 _managerNameController.text =
@@ -180,12 +176,10 @@ class _EditBusinessProfileScreenState extends State<EditBusinessProfileScreen> {
 
   // اختيار صورة البروفايل (تقتصر على الصور)
   Future<void> _pickProfileImage() async {
-    final pickedFile = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-    );
+    final pickedFile = await pickImageForUpload();
     if (pickedFile != null && mounted) {
       setState(() {
-        _profileImage = File(pickedFile.path);
+        _profileImage = pickedFile;
       });
     }
   }
@@ -227,14 +221,14 @@ class _EditBusinessProfileScreenState extends State<EditBusinessProfileScreen> {
     String uid,
   ) async {
     try {
-      String fileName = DateTime.now().millisecondsSinceEpoch.toString();
-      String extension = file.path.split('.').last;
-      Reference ref = FirebaseStorage.instance.ref().child(
-        'business_docs/$uid/$folderName/$fileName.$extension',
-      );
-      UploadTask uploadTask = ref.putFile(file);
-      TaskSnapshot snapshot = await uploadTask;
-      return await snapshot.ref.getDownloadURL();
+      // صورة المنشأة عامة؛ المستندات (سجل، ضريبي، عنوان) خاصة وبتتفتح
+      // برابط موقّع (DocumentViewerScreen.open)
+      if (folderName == 'profile') {
+        final res = await Api.uploadFile('wash_item', file);
+        return '${res['url']}';
+      }
+      final res = await Api.uploadFile('business_doc', file);
+      return 'https://files.lifelinesclub.com/${res['key']}';
     } catch (e) {
       return null;
     }
@@ -272,7 +266,7 @@ class _EditBusinessProfileScreenState extends State<EditBusinessProfileScreen> {
               _addressFileUrl;
         }
 
-        await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+        await MeService.update({
           'business_details': {
             'manager_name': _managerNameController.text.trim(),
             'manager_phone': _managerPhoneController.text.trim(),
@@ -285,9 +279,9 @@ class _EditBusinessProfileScreenState extends State<EditBusinessProfileScreen> {
             'latitude': _latitude,
             'longitude': _longitude,
             'address_text': _addressText,
-            'last_updated': FieldValue.serverTimestamp(),
+            'last_updated': DateTime.now().toUtc().toIso8601String(),
           },
-        }, SetOptions(merge: true));
+        });
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

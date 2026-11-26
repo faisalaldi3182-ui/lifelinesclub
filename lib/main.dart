@@ -8,6 +8,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_options.dart';
 import 'core/app_theme.dart';
+import 'core/image_limits.dart';
 import 'core/push_notification_service.dart';
 import 'screens/splash_screen.dart';
 
@@ -69,7 +70,8 @@ void _initCrashReporting() {
 }
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  // بدل WidgetsFlutterBinding: نفس الشيء + حد أقصى تلقائي لحجم فك كل الصور.
+  AppBinding.ensureInitialized();
   await _forceArabicDefaultOnce();
   await EasyLocalization.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);

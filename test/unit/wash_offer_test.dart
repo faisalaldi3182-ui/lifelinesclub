@@ -1,4 +1,4 @@
-import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import '../support/fake_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifeliensclub/core/notification_route.dart';
 import 'package:lifeliensclub/models/wash_offer.dart';
@@ -69,7 +69,7 @@ void main() {
   test('muting a wash adds and removes it from the customer list', () async {
     final db = FakeFirebaseFirestore();
     await db.collection('users').doc('u1').set({'name': 'أحمد'});
-    final service = WashOfferService(firestore: db);
+    final service = WashOfferService();
     await service.setMuted('u1', 'w1', true);
     expect(await service.watchMuted('u1', 'w1').first, isTrue);
     await service.setMuted('u1', 'w1', false);

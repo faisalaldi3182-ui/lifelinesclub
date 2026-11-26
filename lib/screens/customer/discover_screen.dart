@@ -18,6 +18,8 @@ import 'offer_screens.dart' show LiveOfferBanner;
 import 'customer_widgets.dart';
 import 'discover_cards.dart';
 import 'package_details_screen.dart';
+import 'marketplace_widgets.dart';
+import '../../v2/app_v2.dart';
 import 'wash_details_screen.dart';
 
 /// الرئيسية بتاعة العميل: هيدر (صورته واسمه وموقعه) ← بحث ← بانر ←
@@ -116,6 +118,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     final user = FirebaseAuth.instance.currentUser!;
     Navigator.of(context).push(
       MaterialPageRoute(
+        settings: const RouteSettings(name: '/notifications'),
         builder: (_) => NotificationsScreen(
           userId: user.uid,
           userRole: 'customer',
@@ -127,10 +130,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   void _openWash(NearbyWash item) => Navigator.of(
     context,
-  ).push(MaterialPageRoute(builder: (_) => WashDetailsScreen(item: item)));
+  ).push(MaterialPageRoute(settings: const RouteSettings(name: '/wash_details'), builder: (_) => WashDetailsScreen(item: item)));
 
   void _openPackage(PackageListing listing) => Navigator.of(context).push(
     MaterialPageRoute(
+      settings: const RouteSettings(name: '/package_details'),
       builder: (_) =>
           PackageDetailsScreen(package: listing.package, wash: listing.wash),
     ),
@@ -138,10 +142,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   void _seeAllWashes() => Navigator.of(
     context,
-  ).push(MaterialPageRoute(builder: (_) => AllWashesScreen(catalog: _catalog)));
+  ).push(MaterialPageRoute(settings: const RouteSettings(name: '/all_washes'), builder: (_) => AllWashesScreen(catalog: _catalog)));
 
   void _seeAllPackages() => Navigator.of(context).push(
     MaterialPageRoute(
+      settings: const RouteSettings(name: '/all_packages'),
       builder: (_) =>
           AllPackagesScreen(catalog: _catalog, initialCategory: _category),
     ),
@@ -160,6 +165,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(child: _buildHeader()),
+            // "جرّب الشكل الجديد" — لو الإدارة فاتحاه للمستخدم ده
+            const SliverToBoxAdapter(child: TryNewLookBanner()),
             SliverToBoxAdapter(child: _buildSearch()),
             if (query.isEmpty && !_isGuest)
               const SliverToBoxAdapter(
@@ -272,7 +279,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       );
 
   List<Widget> _buildSections() {
-    final washes = _catalog.washes;
+    final washes = _catalog.washCenters;
     final nearby = _filtered(_catalog.packages);
     final bestValue = List.of(nearby)
       ..sort(
@@ -282,6 +289,16 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       );
 
     return [
+      // فئات الخدمات (غسيل / زيوت / كفرات ...)
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.only(top: 18),
+          child: ServiceCategoryStrip(
+            catalog: _catalog,
+            onWash: _seeAllPackages,
+          ),
+        ),
+      ),
       SliverToBoxAdapter(
         child: DiscoverSection(
           title: 'discover.nearbyWashes'.tr(),
@@ -366,10 +383,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     final washes = _catalog.washes
         .where((w) => w.wash.name.toLowerCase().contains(query))
         .toList();
-    final packages = _catalog.packages
+    // البحث في كل حاجة: باقات الغسيل والمنتجات والعروض (والماركة)
+    final packages = [
+      for (final w in _catalog.washes)
+        for (final p in w.items) PackageListing(package: p, wash: w),
+    ]
         .where(
           (l) =>
               l.package.name(languageCode).toLowerCase().contains(query) ||
+              l.package.brand.toLowerCase().contains(query) ||
               l.wash.wash.name.toLowerCase().contains(query),
         )
         .toList();
@@ -410,11 +432,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           sliver: SliverList.separated(
             itemCount: packages.length,
             separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (context, i) => PackageCard(
-              package: packages[i].package,
-              wash: packages[i].wash,
-              onTap: () => _openPackage(packages[i]),
-            ),
+            itemBuilder: (context, i) => packages[i].package.isPackage &&
+                    packages[i].package.serviceCategory == 'wash'
+                ? PackageCard(
+                    package: packages[i].package,
+                    wash: packages[i].wash,
+                    onTap: () => _openPackage(packages[i]),
+                  )
+                : ItemTile(
+                    listing: packages[i],
+                    onTap: () => openItem(context, packages[i]),
+                  ),
           ),
         ),
       ],
@@ -632,4 +660,67 @@ class _Message extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "جرّب الشكل الجديد": بيظهر بس للي الإدارة فاتحاله النسخة الجديدة.
+class TryNewLookBanner extends StatelessWidget {
+  const TryNewLookBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: AppV2.available,
+    builder: (context, available, _) => !available
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(CUi.gutter, 14, CUi.gutter, 0),
+            child: Material(
+              color: WashUi.neon,
+              borderRadius: BorderRadius.circular(CUi.radius),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(CUi.radius),
+                onTap: () => AppV2.setEnabled(true),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.auto_awesome_rounded,
+                        color: Colors.black,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'v2.tryTitle'.tr(),
+                              style: const TextStyle(
+                                color: Colors.black,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              'v2.tryBody'.tr(),
+                              style: const TextStyle(
+                                color: Colors.black87,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        Icons.arrow_forward_rounded,
+                        color: Colors.black,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+  );
 }

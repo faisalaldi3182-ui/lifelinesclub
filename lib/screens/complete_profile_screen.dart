@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../services/me_service.dart';
 import '../core/access_policy.dart';
 import 'home_screen.dart';
 
@@ -23,7 +23,6 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   String? _role;
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   // ==========================================
   // ألوان التصميم الفخم (Dark Neon)
@@ -64,14 +63,11 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       User? user = _auth.currentUser;
 
       if (user != null) {
-        // حفظ بيانات المستخدم في مجموعة users باستخدام الـ UID الخاص به
-        await _firestore.collection('users').doc(user.uid).set({
-          'uid': user.uid,
+        // إنشاء الحساب على السيرفر (الجوال بياخده من رقم الدخول الموثّق)
+        await MeService.create({
           'name': _nameController.text.trim(),
-          'phone': user.phoneNumber ?? '',
-          // صاحب مغسلة أو عميل — نفس القائمة في firestore.rules
+          // صاحب مغسلة أو عميل — نفس القائمة على السيرفر
           'role': _role,
-          'created_at': FieldValue.serverTimestamp(),
         });
 
         if (!mounted) return;
@@ -80,7 +76,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         // الانتقال للشاشة الرئيسية بعد الحفظ بنجاح
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
+          MaterialPageRoute(settings: const RouteSettings(name: '/home'), builder: (context) => const HomeScreen()),
         );
       }
     } catch (e) {

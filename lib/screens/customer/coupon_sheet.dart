@@ -1,8 +1,8 @@
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/api/api_client.dart';
 import '../../services/wash_card_service.dart';
 import '../../widgets/info_tip.dart';
 import '../my_wash/wash_ui.dart';
@@ -51,6 +51,7 @@ class _CouponSheetState extends State<_CouponSheet> {
   Future<void> _scan() async {
     final result = await Navigator.of(context).push<String>(
       MaterialPageRoute(
+        settings: const RouteSettings(name: '/qr_scanner'),
         builder: (_) => QRScannerScreen(title: 'coupon.scanTitle'.tr()),
       ),
     );
@@ -74,8 +75,8 @@ class _CouponSheetState extends State<_CouponSheet> {
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       Navigator.of(context).pop(cardId);
-    } on FirebaseFunctionsException catch (e) {
-      if (mounted) setState(() => _error = e.message ?? 'coupon.error'.tr());
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = (e.message.isEmpty ? 'coupon.error'.tr() : e.message));
     } catch (_) {
       if (mounted) setState(() => _error = 'coupon.error'.tr());
     } finally {

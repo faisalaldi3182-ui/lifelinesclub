@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/api/api_client.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -50,11 +50,13 @@ class _AgentsScreenState extends State<AgentsScreen> {
   final MapController _mapController = MapController();
   static const Distance _distanceCalculator = Distance();
 
-  final Stream<List<AgentModel>> _agentsStream = FirebaseFirestore.instance
-      .collection('agents')
-      .where('is_active', isEqualTo: true)
-      .snapshots()
-      .map((snapshot) => snapshot.docs.map(AgentModel.fromFirestore).toList());
+  final Stream<List<AgentModel>> _agentsStream =
+      watchDocs('/v1/agents', 'items', every: const Duration(minutes: 5)).map(
+        (docs) => docs
+            .where((d) => d.data()?['is_active'] != false)
+            .map(AgentModel.fromFirestore)
+            .toList(),
+      );
 
   @override
   void initState() {

@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:lifeliensclub/core/api/api_doc.dart';
 
 import '../core/notification_route.dart';
 
@@ -62,11 +62,11 @@ class NotificationModel {
   final DateTime? sentAt;
 
   factory NotificationModel.fromFirestore(
-    QueryDocumentSnapshot<Object?> doc, {
+    ApiDoc doc, {
     bool isRead = false,
   }) {
     final data =
-        (doc.data() as Map<String, dynamic>?) ?? const <String, dynamic>{};
+        doc.data() ?? const <String, dynamic>{};
 
     String? stringOrNull(Object? value) {
       if (value is! String) return null;
@@ -119,9 +119,7 @@ class NotificationModel {
       route: destination?.route,
       arguments: destination?.arguments ?? const {},
       isRead: isRead,
-      sentAt: data['sent_at'] is Timestamp
-          ? (data['sent_at'] as Timestamp).toDate()
-          : null,
+      sentAt: apiDate(data['sent_at']),
     );
   }
 }

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/services.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/api/api_client.dart';
 
 import '../core/guest_session.dart';
 import '../models/offer_model.dart';
@@ -22,11 +22,13 @@ class _OffersScreenState extends State<OffersScreen> {
   String _selectedCategory = 'all';
   final List<String> _categories = ['all', 'flash', 'coupons', 'bundles'];
 
-  late final Stream<List<OfferModel>> _offersStream = FirebaseFirestore.instance
-      .collection('offers')
-      .where('target_audience', whereIn: ['all', widget.userRole])
-      .snapshots()
-      .map((snapshot) => snapshot.docs.map(OfferModel.fromFirestore).toList());
+  late final Stream<List<OfferModel>> _offersStream =
+      watchDocs('/v1/promo-offers', 'items', every: const Duration(minutes: 5)).map(
+        (docs) => docs
+            .where((d) => ['all', widget.userRole].contains(d.data()?['target_audience']))
+            .map(OfferModel.fromFirestore)
+            .toList(),
+      );
 
   String _categoryLabel(String key) {
     switch (key) {

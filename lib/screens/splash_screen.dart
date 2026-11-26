@@ -73,7 +73,7 @@ class _SplashScreenState extends State<SplashScreen>
       if (mounted) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const AuthWrapper()),
+          MaterialPageRoute(settings: const RouteSettings(name: '/auth'), builder: (context) => const AuthWrapper()),
         );
       }
     });

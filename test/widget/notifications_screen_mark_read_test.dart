@@ -1,5 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import '../support/fake_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifeliensclub/screens/notifications_screen.dart';
 
@@ -12,11 +11,16 @@ void main() {
   testWidgets(
     'hides notifications sent before the user joined and marks all as read',
     (tester) async {
-      final firestore = FakeFirebaseFirestore();
+      final firestore = FakeFirebaseFirestore(uid: 'user-1');
       final DateTime joinedAt = DateTime.now().subtract(
         const Duration(days: 3),
       );
 
+      // السيرفر بيفلتر بتاريخ إنشاء الحساب نفسه
+      await firestore.collection('users').doc('user-1').set({
+        'role': 'customer',
+        'created_at': Timestamp.fromDate(joinedAt),
+      });
       await firestore.collection('notifications').add({
         'title': 'Sent before you joined',
         'body': 'This must never reach a newer account.',
@@ -46,7 +50,6 @@ void main() {
         NotificationsScreen(
           userId: 'user-1',
           joinedAt: joinedAt,
-          firestore: firestore,
         ),
       );
 

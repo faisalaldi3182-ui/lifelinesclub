@@ -1,7 +1,6 @@
 import 'dart:ui';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
+import '../core/api/api_client.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -61,6 +60,7 @@ class _DynamicBannerSliderState extends State<DynamicBannerSlider> {
     Navigator.push(
       context,
       MaterialPageRoute(
+        settings: const RouteSettings(name: '/offers'),
         builder: (context) => OffersScreen(userRole: widget.userRole),
       ),
     );
@@ -74,6 +74,7 @@ class _DynamicBannerSliderState extends State<DynamicBannerSlider> {
           Navigator.push(
             context,
             MaterialPageRoute(
+              settings: const RouteSettings(name: '/products'),
               builder: (context) => ProductsScreen(initialProductId: productId),
             ),
           );
@@ -223,8 +224,8 @@ class _DynamicBannerSliderState extends State<DynamicBannerSlider> {
     String errorKey = 'odooSignup.error';
     try {
       result = await OdooSignupService.createAccount(bannerId: banner.id);
-    } on FirebaseFunctionsException catch (e) {
-      if (e.code == 'not-found' || e.code == 'failed-precondition') {
+    } on ApiException catch (e) {
+      if (e.code == 'not-found' || e.code == 'failed-precondition' || e.code == 'unavailable') {
         errorKey = 'odooSignup.unavailable';
       }
       debugPrint('⚠️ createOdooAccount failed: ${e.code} ${e.message}');
@@ -295,18 +296,21 @@ class _DynamicBannerSliderState extends State<DynamicBannerSlider> {
     );
   }
 
+  late final Stream<List<ApiDoc>> _bannersStream =
+      watchDocs('/v1/banners', 'items', every: const Duration(minutes: 5));
+
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('banners')
-          .where('is_active', isEqualTo: true)
-          .snapshots(),
+    return StreamBuilder<List<ApiDoc>>(
+      stream: _bannersStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return LoadErrorView(error: snapshot.error, compact: true);
         }
-        final docs = snapshot.data?.docs ?? [];
+        final docs = [
+          for (final d in snapshot.data ?? const <ApiDoc>[])
+            if (d.data()?['is_active'] == true) d,
+        ];
         // لا نعرض أي شيء (بدل رسالة خطأ/تحميل) حال عدم توفر بانرات نشطة
         // لهذا المكان — القسم بأكمله اختياري بطبيعته.
         if (docs.isEmpty) return const SizedBox.shrink();
@@ -315,7 +319,7 @@ class _DynamicBannerSliderState extends State<DynamicBannerSlider> {
             .map(
               (doc) => BannerModel.fromFirestore(
                 doc.id,
-                doc.data() as Map<String, dynamic>,
+                doc.data()!,
               ),
             )
             .where((banner) => banner.showsIn(widget.placement))

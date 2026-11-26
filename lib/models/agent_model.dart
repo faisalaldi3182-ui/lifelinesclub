@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:lifeliensclub/core/api/api_doc.dart';
 
 /// Firestore string values for `type`.
 class AgentType {
@@ -58,9 +58,9 @@ class AgentModel {
   final List<String> servicesTagsAr;
   final List<String> servicesTagsEn;
 
-  factory AgentModel.fromFirestore(QueryDocumentSnapshot<Object?> doc) {
+  factory AgentModel.fromFirestore(ApiDoc doc) {
     final data =
-        (doc.data() as Map<String, dynamic>?) ?? const <String, dynamic>{};
+        doc.data() ?? const <String, dynamic>{};
 
     double asDouble(Object? value) {
       if (value is num) return value.toDouble();

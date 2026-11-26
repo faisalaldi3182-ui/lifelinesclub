@@ -80,7 +80,7 @@ Future<void> showSignInRequiredDialog(
 /// فقط: من يتراجع ويغلق التطبيق يعود في المرة القادمة زائراً كما كان.
 void openLoginFromGuest(BuildContext context) {
   Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-    MaterialPageRoute(builder: (_) => const LoginScreen()),
+    MaterialPageRoute(settings: const RouteSettings(name: '/login'), builder: (_) => const LoginScreen()),
     (route) => false,
   );
 }

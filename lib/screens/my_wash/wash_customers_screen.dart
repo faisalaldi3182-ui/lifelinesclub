@@ -160,6 +160,7 @@ class _WashCustomersScreenState extends State<WashCustomersScreen> {
               card: c,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
+                  settings: const RouteSettings(name: '/wash_subscription'),
                   builder: (_) =>
                       WashSubscriptionScreen(cardId: c.id, service: _service),
                 ),

@@ -1,5 +1,9 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
+import '../../v2/app_v2.dart';
+import '../../v2/v2_shell.dart';
 
 import '../my_wash/wash_ui.dart';
 import 'customer_ui.dart';
@@ -26,7 +30,21 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   int _index = 0;
 
   @override
-  Widget build(BuildContext context) {
+  void initState() {
+    super.initState();
+    // النسخة الجديدة: الإدارة سامحة للمستخدم ده؟ وهو كان مختارها؟
+    AppV2.init(uid: FirebaseAuth.instance.currentUser?.uid);
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: AppV2.enabled,
+    builder: (context, v2, _) => v2
+        ? V2Shell(userName: widget.userName, profileTab: widget.profileTab)
+        : _buildClassic(context),
+  );
+
+  Widget _buildClassic(BuildContext context) {
     final pages = [
       DiscoverScreen(userName: widget.userName),
       const MyCardsScreen(),
@@ -56,6 +74,9 @@ class CustomerNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // .tr() لوحدها ما بتربطش الويدجت باللغة — من غير السطر ده المنيو بيفضل
+    // باللغة القديمة لحد ما الشاشة تتفتح من جديد.
+    context.locale;
     return DecoratedBox(
       decoration: const BoxDecoration(
         border: Border(top: BorderSide(color: CUi.line)),

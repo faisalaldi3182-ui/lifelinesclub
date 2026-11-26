@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:lifeliensclub/core/api/api_doc.dart';
 
 double _num(Object? v) => v is num ? v.toDouble() : 0;
 String _str(Object? v) => v == null ? '' : '$v'.trim();
@@ -100,7 +100,7 @@ class Invoice {
   /// مفتاح ترجمة نوع المستند.
   String get typeKey => 'invoice.type_$documentType';
 
-  factory Invoice.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+  factory Invoice.fromFirestore(ApiDoc doc) {
     final d = doc.data() ?? const <String, dynamic>{};
     final issued = d['issued_at'];
     final lines = d['lines'] is List ? d['lines'] as List : const [];
@@ -130,9 +130,8 @@ class Invoice {
       subtotal: _num(d['subtotal']),
       vatTotal: _num(d['vat_total']),
       total: _num(d['total']),
-      issuedAt: issued is Timestamp
-          ? issued.toDate()
-          : DateTime.tryParse(_str(d['issued_at_iso']))?.toLocal(),
+      issuedAt: apiDate(issued) ??
+          DateTime.tryParse(_str(d['issued_at_iso']))?.toLocal(),
       period: _opt(d['period']),
       qr: _opt(d['qr']),
     );

@@ -1,4 +1,8 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:lifeliensclub/core/api/api_doc.dart';
+
+import 'service_category.dart';
+
+export 'service_category.dart' show ItemKind;
 
 /// بيانات مغاسل العملاء (B2C): بروفايل المغسلة العام، فروعها، وباقاتها.
 ///
@@ -83,7 +87,15 @@ class CarWashProfile {
     required this.coverUrl,
     required this.status,
     required this.isOpen,
+    this.serviceCategories = const ['wash'],
+    this.requestedCategories = const [],
   });
+
+  /// الفئات المعتمدة من الإدارة (اللي المركز يقدر يبيع فيها).
+  final List<String> serviceCategories;
+
+  /// الفئات اللي المركز طلبها من التطبيق (لسه بانتظار الإدارة).
+  final List<String> requestedCategories;
 
   /// = uid صاحب المغسلة
   final String id;
@@ -98,7 +110,7 @@ class CarWashProfile {
   final bool isOpen;
 
   factory CarWashProfile.fromFirestore(
-    DocumentSnapshot<Map<String, dynamic>> doc,
+    ApiDoc doc,
   ) {
     final d = doc.data() ?? const <String, dynamic>{};
     return CarWashProfile(
@@ -110,9 +122,18 @@ class CarWashProfile {
       coverUrl: _str(d['cover_url']),
       status: parseWashStatus(d['status']),
       isOpen: d['is_open'] != false,
+      serviceCategories: _strings(d['service_categories'], const ['wash']),
+      requestedCategories: _strings(d['requested_categories'], const []),
     );
   }
 }
+
+List<String> _strings(Object? raw, List<String> fallback) => raw is List
+    ? [
+        for (final v in raw)
+          if ('$v'.isNotEmpty) '$v',
+      ]
+    : fallback;
 
 class WashBranch {
   const WashBranch({
@@ -139,7 +160,7 @@ class WashBranch {
   final String workingHours;
   final bool isActive;
 
-  factory WashBranch.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+  factory WashBranch.fromFirestore(ApiDoc doc) {
     final d = doc.data() ?? const <String, dynamic>{};
     return WashBranch(
       id: doc.id,
@@ -155,17 +176,52 @@ class WashBranch {
   }
 }
 
+/// طرق الدفع اللي بتتحسب بسعر التقسيط (لازم تطابق INSTALLMENT_METHODS في
+/// functions/payments.js — السيرفر هو اللي بيحدد السعر النهائي).
+const kInstallmentMethods = {'tabby', 'tamara'};
+
 class SizePrice {
-  const SizePrice(this.size, this.price);
+  const SizePrice(this.size, this.price, {this.installmentPrice});
 
   final VehicleSize size;
+
+  /// سعر الكاش (بطاقة / مدى / Apple Pay).
   final double price;
 
-  Map<String, dynamic> toMap() => {'size': size.key, 'price': price};
+  /// سعر التقسيط (تابي / تمارا) — اختياري، لو مش محدد بيتحسب بسعر الكاش.
+  final double? installmentPrice;
+
+  /// السعر حسب طريقة الدفع.
+  double priceFor(String method) => kInstallmentMethods.contains(method)
+      ? installmentPrice ?? price
+      : price;
+
+  /// سعر التقسيط محدد ومختلف عن الكاش.
+  bool get hasDistinctInstallment =>
+      installmentPrice != null && installmentPrice != price;
+
+  Map<String, dynamic> toMap() => {
+    'size': size.key,
+    'price': price,
+    'installment_price': ?installmentPrice,
+  };
 }
 
+/// أي حاجة المركز بيبيعها: باقة (كارت بعدد مرات)، منتج (بكمية)، أو عرض
+/// (مجموعة / سعر خاص لفترة). المنتج والعرض = قسيمة بتتستخدم مرة واحدة.
 class WashPackage {
   const WashPackage({
+    this.kind = ItemKind.package,
+    this.serviceCategory = 'wash',
+    this.brand = '',
+    this.specs = const {},
+    this.imageUrls = const [],
+    this.installmentEnabled = true,
+    this.maxQuantity = 1,
+    this.originalPrice,
+    this.startsAt,
+    this.endsAt,
+    this.includes = const [],
     required this.id,
     required this.washId,
     required this.nameAr,
@@ -181,6 +237,43 @@ class WashPackage {
     required this.requiresPlate,
     required this.isActive,
   });
+
+  final ItemKind kind;
+
+  /// فئة الخدمة (wash / oil / tires / ...).
+  final String serviceCategory;
+  final String brand;
+
+  /// مواصفات حسب الفئة (اللزوجة، المقاس ...).
+  final Map<String, String> specs;
+  final List<String> imageUrls;
+
+  /// تابي / تمارا متاحين على العنصر ده.
+  final bool installmentEnabled;
+
+  /// أقصى كمية في الطلب (منتج / عرض).
+  final int maxQuantity;
+
+  /// العرض: السعر قبل (بيظهر مشطوب).
+  final double? originalPrice;
+  final DateTime? startsAt;
+  final DateTime? endsAt;
+
+  /// العرض بيشمل إيه (سطر لكل حاجة).
+  final List<String> includes;
+
+  bool get isPackage => kind == ItemKind.package;
+
+  /// قسيمة بتتستخدم مرة واحدة (منتج أو عرض).
+  bool get isVoucher => !isPackage;
+
+  /// العرض متاح للشراء دلوقتي (المنتج والباقة دايماً).
+  bool isAvailableAt(DateTime now) {
+    if (kind != ItemKind.offer) return true;
+    if (startsAt != null && now.isBefore(startsAt!)) return false;
+    if (endsAt != null && !now.isBefore(endsAt!)) return false;
+    return true;
+  }
 
   final String id;
   final String washId;
@@ -222,7 +315,7 @@ class WashPackage {
       : prices.map((p) => p.price).reduce((a, b) => a < b ? a : b);
 
   factory WashPackage.fromFirestore(
-    DocumentSnapshot<Map<String, dynamic>> doc,
+    ApiDoc doc,
   ) {
     final d = doc.data() ?? const <String, dynamic>{};
     final rawPrices = d['prices'];
@@ -231,9 +324,39 @@ class WashPackage {
         for (final p in rawPrices)
           if (p is Map)
             if (VehicleSizeX.fromKey(p['size']) case final size?)
-              if (_num(p['price']) case final price?) SizePrice(size, price),
+              if (_num(p['price']) case final price?)
+                SizePrice(
+                  size,
+                  price,
+                  installmentPrice: switch (_num(p['installment_price'])) {
+                    final v? when v > 0 => v,
+                    _ => null,
+                  },
+                ),
     ];
+    DateTime? date(Object? v) => apiDate(v);
+    final rawSpecs = d['specs'];
     return WashPackage(
+      kind: parseItemKind(d['kind']),
+      serviceCategory: _str(d['service_category']).isEmpty
+          ? 'wash'
+          : _str(d['service_category']),
+      brand: _str(d['brand']),
+      specs: {
+        if (rawSpecs is Map)
+          for (final e in rawSpecs.entries)
+            if (_str(e.value).trim().isNotEmpty) '${e.key}': _str(e.value),
+      },
+      imageUrls: _strings(d['image_urls'], const []),
+      installmentEnabled: d['installment_enabled'] != false,
+      maxQuantity: switch (_num(d['max_quantity'])) {
+        final v? when v >= 1 => v.toInt().clamp(1, 50),
+        _ => parseItemKind(d['kind']) == ItemKind.package ? 1 : 10,
+      },
+      originalPrice: _num(d['original_price']),
+      startsAt: date(d['starts_at']),
+      endsAt: date(d['ends_at']),
+      includes: _strings(d['includes'], const []),
       id: doc.id,
       washId: _str(d['wash_id']),
       nameAr: _str(d['name_ar']),

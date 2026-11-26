@@ -1,4 +1,4 @@
-import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import '../support/fake_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,7 +23,7 @@ void main() {
       tester,
       WashSubscriptionScreen(
         cardId: 'nope',
-        service: WashCardService(firestore: FakeFirebaseFirestore()),
+        service: (FakeFirebaseFirestore(), WashCardService()).$2,
       ),
       locale: const Locale('ar', 'SA'),
     );

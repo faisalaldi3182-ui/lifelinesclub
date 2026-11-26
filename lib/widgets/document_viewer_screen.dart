@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
+import '../core/api/api_client.dart';
+
 /// عارض مستندات داخل التطبيق (PDF أو صورة) يُستخدم من أكثر من شاشة
 /// (بيانات المغسلة للشريك، ولوحة اعتماد الأدمن).
 class DocumentViewerScreen extends StatelessWidget {
@@ -25,16 +27,27 @@ class DocumentViewerScreen extends StatelessWidget {
   }
 
   /// يفتح العارض في شاشة جديدة، أو لا يفعل شيئاً إن لم يوجد ملف محلي أو رابط.
-  static void open(
+  /// المستندات الخاصة (business_docs) بتتفتح برابط موقّع مؤقت.
+  static Future<void> open(
     BuildContext context, {
     required String title,
     File? localFile,
     String? remoteUrl,
-  }) {
+  }) async {
     if (localFile == null && remoteUrl == null) return;
+    if (remoteUrl != null && remoteUrl.startsWith('https://files.lifelinesclub.com/business_docs/')) {
+      try {
+        final json = await Api.post('/v1/files/sign', {'key': remoteUrl});
+        remoteUrl = '${json['url'] ?? remoteUrl}';
+      } catch (_) {
+        // يفضل الرابط زي ما هو — العارض هيظهر رسالة الخطأ
+      }
+      if (!context.mounted) return;
+    }
     Navigator.push(
       context,
       MaterialPageRoute(
+        settings: const RouteSettings(name: '/document_viewer'),
         builder: (_) => DocumentViewerScreen(
           title: title,
           localFile: localFile,

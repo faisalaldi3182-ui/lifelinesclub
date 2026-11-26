@@ -168,7 +168,9 @@ class WalletCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            card.packageName(languageCode),
+                            card.quantity > 1
+                                ? '${card.packageName(languageCode)} × ${card.quantity}'
+                                : card.packageName(languageCode),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: CText.section.copyWith(height: 1.35),
@@ -182,7 +184,7 @@ class WalletCard extends StatelessWidget {
                               },
                             ),
                           ),
-                          if (card.size != null)
+                          if (card.size != null && !card.isVoucher)
                             _Meta(
                               icon: Icons.directions_car_filled_rounded,
                               text: [
@@ -206,10 +208,14 @@ class WalletCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    WashCounterRing(
-                      remaining: card.washesRemaining,
-                      total: card.washesTotal,
-                    ),
+                    // القسيمة (منتج / عرض) مرة واحدة: "جاهزة للاستلام" بدل العدّاد
+                    if (card.isVoucher)
+                      _VoucherBadge(used: card.washesRemaining <= 0)
+                    else
+                      WashCounterRing(
+                        remaining: card.washesRemaining,
+                        total: card.washesTotal,
+                      ),
                   ],
                 ),
               ],
@@ -344,6 +350,43 @@ class PlatformBadge extends StatelessWidget {
         Icons.all_inclusive_rounded,
         color: Colors.black,
         size: size * 0.6,
+      ),
+    );
+  }
+}
+
+class _VoucherBadge extends StatelessWidget {
+  const _VoucherBadge({required this.used});
+
+  final bool used;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 64,
+      height: 64,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.black.withValues(alpha: 0.25),
+        border: Border.all(
+          color: used ? Colors.white38 : WashUi.neon,
+          width: 2,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            used ? Icons.check_rounded : Icons.qr_code_2_rounded,
+            color: used ? Colors.white60 : WashUi.neon,
+            size: 22,
+          ),
+          Text(
+            (used ? 'cards.voucherUsed' : 'cards.voucher').tr(),
+            style: const TextStyle(color: Colors.white, fontSize: 10),
+          ),
+        ],
       ),
     );
   }

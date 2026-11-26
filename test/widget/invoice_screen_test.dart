@@ -1,5 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import '../support/fake_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifeliensclub/models/invoice.dart';
@@ -14,7 +13,7 @@ void main() {
   testWidgets('simplified tax invoice shows seller, VAT split and QR', (
     tester,
   ) async {
-    final db = FakeFirebaseFirestore();
+    final db = FakeFirebaseFirestore(uid: 'c1');
     // نفس الشكل اللي buildSaleInvoice في السيرفر بيكتبه
     await db.collection('invoices').doc('sale_o1').set({
       'kind': 'sale',
@@ -49,9 +48,12 @@ void main() {
     });
 
     // الكارت بيلاقي فاتورته بالعميل + الكارت
-    final found = await InvoiceService(
-      firestore: db,
-    ).watchCardInvoice(cardId: 'o1', customerId: 'c1').first;
+    // قراية حقيقية (برّه الوقت المزيف بتاع اختبار الشاشات)
+    final found = await tester.runAsync(
+      () => InvoiceService()
+          .watchCardInvoice(cardId: 'o1', customerId: 'c1')
+          .first,
+    );
     expect(found?.invoiceNo, 'WABCDE-000012');
     expect(found?.isTaxInvoice, isTrue);
     expect(isValidVatNumber(found!.seller.vatNumber!), isTrue);
@@ -64,7 +66,7 @@ void main() {
       tester,
       InvoiceScreen(
         invoiceId: 'sale_o1',
-        service: InvoiceService(firestore: db),
+        service: InvoiceService(),
       ),
       locale: const Locale('ar', 'SA'),
     );

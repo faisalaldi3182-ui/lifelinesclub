@@ -1,4 +1,5 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/api/api_client.dart';
+import '../services/me_service.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -52,12 +53,7 @@ class _LeadFormSheetState extends State<LeadFormSheet> {
 
   static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
-  DocumentReference<Map<String, dynamic>> _leadRef(String uid) =>
-      FirebaseFirestore.instance
-          .collection('banners')
-          .doc(widget.banner.id)
-          .collection('leads')
-          .doc(uid);
+  String get _leadPath => '/v1/banners/${Uri.encodeComponent(widget.banner.id)}/lead';
 
   @override
   void initState() {
@@ -82,11 +78,12 @@ class _LeadFormSheetState extends State<LeadFormSheet> {
     }
     try {
       final results = await Future.wait([
-        _leadRef(user.uid).get(),
-        FirebaseFirestore.instance.collection('users').doc(user.uid).get(),
+        Api.get(_leadPath),
+        MeService.load(),
       ]);
-      final existing = results[0].data();
-      final profile = results[1].data() ?? const <String, dynamic>{};
+      final lead = results[0]?['lead'];
+      final Map<String, dynamic>? existing = lead is Map ? Map<String, dynamic>.from(lead) : null;
+      final profile = results[1] ?? const <String, dynamic>{};
       if (!mounted) return;
       setState(() {
         _nameController.text = (profile['name'] ?? '').toString();
@@ -95,9 +92,7 @@ class _LeadFormSheetState extends State<LeadFormSheet> {
         _phone = user.phoneNumber ?? (profile['phone'] ?? '').toString();
         final createdAt = existing?['created_at'];
         if (existing != null) {
-          _subscribedAt = createdAt is Timestamp
-              ? createdAt.toDate()
-              : DateTime.now();
+          _subscribedAt = apiDate(createdAt) ?? DateTime.now();
         }
         _loading = false;
       });
@@ -114,15 +109,12 @@ class _LeadFormSheetState extends State<LeadFormSheet> {
 
     setState(() => _saving = true);
     try {
-      await _leadRef(user.uid).set({
-        'user_id': user.uid,
+      // الجوال بياخده السيرفر من رقم الدخول الموثّق
+      await Api.post(_leadPath, {
         'name': _nameController.text.trim(),
-        'phone': _phone,
         'email': _emailController.text.trim(),
         'users_count': int.parse(_usersCountController.text.trim()),
         'branches_count': int.parse(_branchesCountController.text.trim()),
-        'created_at': FieldValue.serverTimestamp(),
-        'registered': false,
       });
       if (!mounted) return;
       setState(() {

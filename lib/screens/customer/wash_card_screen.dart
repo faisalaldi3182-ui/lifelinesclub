@@ -174,6 +174,7 @@ class _WashCardScreenState extends State<WashCardScreen> {
                 style: CUi.outline(),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(
+                    settings: const RouteSettings(name: '/invoice'),
                     builder: (_) => InvoiceScreen(invoiceId: invoice.id),
                   ),
                 ),

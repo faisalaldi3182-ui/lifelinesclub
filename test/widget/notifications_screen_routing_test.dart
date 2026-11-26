@@ -1,5 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import '../support/fake_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifeliensclub/core/push_notification_service.dart';
@@ -14,7 +13,7 @@ void main() {
   testWidgets(
     'personal welcome notification shows in the feed and tapping it marks it read and routes',
     (tester) async {
-      final firestore = FakeFirebaseFirestore();
+      final firestore = FakeFirebaseFirestore(uid: 'user-1');
       // Written by the sendWelcomeNotification Cloud Function.
       await firestore.doc('users/user-1/notifications/welcome').set({
         'title': 'Welcome to Lifelines Club! 👋',
@@ -47,7 +46,6 @@ void main() {
                 builder: (_) => NotificationsScreen(
                   userId: 'user-1',
                   joinedAt: DateTime.now().subtract(const Duration(hours: 1)),
-                  firestore: firestore,
                 ),
               ),
             ),

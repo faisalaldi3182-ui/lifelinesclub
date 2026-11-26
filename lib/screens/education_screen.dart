@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/api/api_client.dart';
 import '../core/home_layout.dart';
 import '../models/course_video.dart';
 import '../widgets/course_video_player.dart';
@@ -22,9 +22,8 @@ class _EducationScreenState extends State<EducationScreen> {
   String _searchQuery = '';
   String _selectedCategory = _kAllCategory;
 
-  late final Stream<QuerySnapshot> _videosStream = FirebaseFirestore.instance
-      .collection('education_videos')
-      .snapshots();
+  late final Stream<List<ApiDoc>> _videosStream =
+      watchDocs('/v1/academy', 'items', every: const Duration(minutes: 5));
 
   final Color bgDark = const Color(0xFF101015);
   final Color cardDark = const Color(0xFF1A1A24);
@@ -83,7 +82,7 @@ class _EducationScreenState extends State<EducationScreen> {
             ),
           ),
           Expanded(
-            child: StreamBuilder<QuerySnapshot>(
+            child: StreamBuilder<List<ApiDoc>>(
               stream: _videosStream,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
@@ -102,11 +101,11 @@ class _EducationScreenState extends State<EducationScreen> {
                 }
 
                 final String languageCode = context.locale.languageCode;
-                final docs = snapshot.data?.docs ?? [];
+                final docs = snapshot.data ?? <ApiDoc>[];
                 final List<CourseVideo> allCourses = docs.map((doc) {
                   return CourseVideo.fromFirestore(
                     doc.id,
-                    doc.data() as Map<String, dynamic>,
+                    doc.data()!,
                   );
                 }).toList();
 

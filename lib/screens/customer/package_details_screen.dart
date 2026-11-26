@@ -15,6 +15,7 @@ import 'checkout_sheet.dart';
 import 'customer_ui.dart';
 import 'customer_widgets.dart';
 import 'discover_cards.dart';
+import 'car_make_logo.dart';
 import 'vehicles.dart';
 import 'wallet_card.dart' show SoftNote;
 import 'wash_details_screen.dart';
@@ -52,6 +53,21 @@ class _PackageDetailsScreenState extends State<PackageDetailsScreen> {
   late final Stream<List<Vehicle>>? _vehicles = _uid == null
       ? null
       : VehicleService().watch(_uid);
+
+  @override
+  void initState() {
+    super.initState();
+    // السيارة الأساسية بتتختار لوحدها لو الباقة متاحة لحجمها
+    final uid = _uid;
+    if (uid != null) {
+      VehicleService().watch(uid).first.then((list) {
+        if (!mounted || _vehicle != null) return;
+        for (final v in list) {
+          if (v.isDefault && _offers(v)) return _pickVehicle(v);
+        }
+      }, onError: (_) {});
+    }
+  }
 
   /// السيارة دي ينفع لها الباقة؟ (سعر موحد أو حجمها متاح)
   bool _offers(Vehicle v) =>
@@ -95,6 +111,13 @@ class _PackageDetailsScreenState extends State<PackageDetailsScreen> {
 
   double get _price => _offer?.discountedPrice(_fullPrice) ?? _fullPrice;
 
+  /// سعر التقسيط (بعد العرض) — لو المغسلة حاطة سعر تقسيط مختلف عن الكاش.
+  double? get _installmentPrice {
+    final p = package.prices.firstWhere((p) => p.size == _size);
+    if (!p.hasDistinctInstallment) return null;
+    return _offer?.discountedPrice(p.installmentPrice!) ?? p.installmentPrice;
+  }
+
   void _buy() {
     // الزائر يتصفح عادي، لكن الشراء لازم حساب
     if (!ensureSignedIn(context, messageKey: 'guest.buyPackageMessage')) {
@@ -106,6 +129,7 @@ class _PackageDetailsScreenState extends State<PackageDetailsScreen> {
       wash: wash,
       size: _size,
       plate: _vehicle?.plate,
+      vehicleId: _vehicle?.id,
       offer: _offer,
     );
   }
@@ -116,7 +140,7 @@ class _PackageDetailsScreenState extends State<PackageDetailsScreen> {
     } else {
       Navigator.of(
         context,
-      ).push(MaterialPageRoute(builder: (_) => WashDetailsScreen(item: wash)));
+      ).push(MaterialPageRoute(settings: const RouteSettings(name: '/wash_details'), builder: (_) => WashDetailsScreen(item: wash)));
     }
   }
 
@@ -150,6 +174,7 @@ class _PackageDetailsScreenState extends State<PackageDetailsScreen> {
       bottomNavigationBar: _BuyBar(
         price: _price,
         fullPrice: offer?.isDiscount == true ? _fullPrice : null,
+        installmentPrice: _installmentPrice,
         bonusLabel: bonus > 0 ? offerGiftOf(offer!) : null,
         sizeLabel: _size.labelKey.tr(),
         onBuy: _buy,
@@ -607,6 +632,7 @@ class _BuyBar extends StatelessWidget {
   const _BuyBar({
     required this.price,
     this.fullPrice,
+    this.installmentPrice,
     this.bonusLabel,
     required this.sizeLabel,
     required this.onBuy,
@@ -616,6 +642,9 @@ class _BuyBar extends StatelessWidget {
 
   /// السعر قبل خصم العرض (يظهر مشطوب).
   final double? fullPrice;
+
+  /// سعر التقسيط لو مختلف عن الكاش (تابي / تمارا).
+  final double? installmentPrice;
 
   /// "+2 غسلة هدية" من عرض المغسلة.
   final String? bonusLabel;
@@ -659,6 +688,16 @@ class _BuyBar extends StatelessWidget {
                     '${formatPrice(price)} ${'carWash.currency'.tr()}',
                     style: CText.price.copyWith(fontSize: 18),
                   ),
+                  if (installmentPrice != null)
+                    Text(
+                      'packageScreen.installmentLine'.tr(
+                        namedArgs: {
+                          'price':
+                              '${formatPrice(installmentPrice!)} ${'carWash.currency'.tr()}',
+                        },
+                      ),
+                      style: CText.micro,
+                    ),
                 ],
               ),
               const SizedBox(width: 16),
@@ -710,15 +749,23 @@ class _VehiclePicker extends StatelessWidget {
               children: [
                 for (final v in list)
                   ChoiceChip(
-                    avatar: Icon(
-                      Icons.directions_car_rounded,
-                      size: 18,
-                      color: selected?.id == v.id ? Colors.black : WashUi.neon,
-                    ),
+                    avatar: v.make.isNotEmpty
+                        ? CarMakeLogo(
+                            makeKey: v.make,
+                            name: v.makeName(context.locale.languageCode),
+                            size: 22,
+                          )
+                        : Icon(
+                            Icons.directions_car_rounded,
+                            size: 18,
+                            color: selected?.id == v.id
+                                ? Colors.black
+                                : WashUi.neon,
+                          ),
                     label: Text(
                       offers(v)
-                          ? '${v.title} • ${v.size.labelKey.tr()}'
-                          : '${v.title} • ${'vehicles.notOffered'.tr()}',
+                          ? '${v.displayName(context.locale.languageCode)} • ${v.plate}'
+                          : '${v.displayName(context.locale.languageCode)} • ${'vehicles.notOffered'.tr()}',
                     ),
                     selected: selected?.id == v.id,
                     onSelected: offers(v) ? (_) => onPick(v) : null,

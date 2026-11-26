@@ -1,29 +1,16 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
+import '../core/api/api_client.dart';
 import '../models/wash_offer.dart';
+import 'me_service.dart';
 
-/// عروض المغسلة: الإرسال والحصة والحملات من السيرفر، والقراءة من Firestore.
+/// عروض المغسلة: الإرسال والحصة والحملات والقراءة — كله من السيرفر.
 class WashOfferService {
-  WashOfferService({FirebaseFirestore? firestore, FirebaseFunctions? functions})
-    : _firestoreOverride = firestore,
-      _functionsOverride = functions;
-
-  final FirebaseFirestore? _firestoreOverride;
-  late final FirebaseFirestore _db =
-      _firestoreOverride ?? FirebaseFirestore.instance;
-  final FirebaseFunctions? _functionsOverride;
-  FirebaseFunctions get _functions =>
-      _functionsOverride ?? FirebaseFunctions.instance;
-
-  CollectionReference<Map<String, dynamic>> get _offers =>
-      _db.collection('wash_offers');
+  WashOfferService();
 
   // ------------------------- الظهور -------------------------
 
@@ -42,16 +29,11 @@ class WashOfferService {
     if (uid == null) return Future.value(OffersAccess.none);
     if (_access != null && _accessUid == uid) return _access!;
     _accessUid = uid;
-    return _access = _functions
-        .httpsCallable('getOffersAccess')
-        .call<Object?>()
-        .then((r) {
-          final d = Map<String, dynamic>.from(r.data as Map? ?? {});
-          return OffersAccess(
-            customer: d['customer'] == true,
-            wash: d['wash'] == true,
-          );
-        })
+    return _access = Api.get('/v1/offers/access')
+        .then((d) => OffersAccess(
+              customer: d['customer'] == true,
+              wash: d['wash'] == true,
+            ))
         .catchError((Object _) {
           _access = null;
           return OffersAccess.none;
@@ -61,25 +43,29 @@ class WashOfferService {
   /// تسجيل الخروج: الحساب الجاي يتسأل من جديد.
   static void resetAccess() => _access = null;
 
+  static List<WashOffer> _offers(Map<String, dynamic> json) =>
+      apiDocs(json['offers']).map(WashOffer.fromFirestore).toList();
+
   // ------------------------- المغسلة -------------------------
 
-  Stream<List<WashOffer>> watchWashOffers(String washId) => _offers
-      .where('wash_id', isEqualTo: washId)
-      .orderBy('created_at', descending: true)
-      .limit(50)
-      .snapshots()
-      .map((s) => s.docs.map(WashOffer.fromFirestore).toList());
+  Stream<List<WashOffer>> watchWashOffers(String washId) =>
+      liveQuery(() async => _offers(await Api.get('/v1/wash/offers')));
 
-  Stream<WashOffer?> watchOffer(String offerId) => _offers
-      .doc(offerId)
-      .snapshots()
-      .map((doc) => doc.exists ? WashOffer.fromFirestore(doc) : null);
+  Future<WashOffer?> _offer(String offerId) async {
+    try {
+      final json = await Api.get('/v1/offers/${Uri.encodeComponent(offerId)}');
+      final o = json['offer'];
+      return o is Map ? WashOffer.fromFirestore(ApiDoc.fromJson(Map<String, dynamic>.from(o))) : null;
+    } on ApiException catch (e) {
+      if (e.code == 'not-found') return null;
+      rethrow;
+    }
+  }
+
+  Stream<WashOffer?> watchOffer(String offerId) => liveQuery(() => _offer(offerId));
 
   Future<OfferSetup> loadSetup() async {
-    final result = await _functions
-        .httpsCallable('getWashOfferSetup')
-        .call<Object?>();
-    final data = Map<String, dynamic>.from(result.data as Map);
+    final data = await Api.get('/v1/wash/offers/setup');
     final counts = Map<String, dynamic>.from(data['counts'] as Map? ?? {});
     final autos = Map<String, dynamic>.from(data['automations'] as Map? ?? {});
     return OfferSetup(
@@ -129,26 +115,23 @@ class WashOfferService {
     List<String> customerIds = const [],
     DateTime? sendAt,
   }) async {
-    final result = await _functions
-        .httpsCallable('sendWashOffer')
-        .call<Object?>({
-          'template': template,
-          'type': type,
-          'title': title,
-          'body': body,
-          if (type == 'discount') 'discountKind': discountKind,
-          if (type == 'discount') 'discountValue': discountValue,
-          if (type == 'bonus') 'bonusWashes': bonusWashes,
-          if (type != 'announcement') 'packageId': ?packageId,
-          if (type != 'announcement') 'size': ?size,
-          if (type != 'announcement') 'maxUses': ?maxUses,
-          'imageUrl': ?imageUrl,
-          'validityDays': validityDays,
-          'segment': segment,
-          if (segment == 'manual') 'customerIds': customerIds,
-          if (sendAt != null) 'sendAt': sendAt.millisecondsSinceEpoch,
-        });
-    final d = Map<String, dynamic>.from(result.data as Map);
+    final d = await Api.post('/v1/wash/offers', {
+      'template': template,
+      'type': type,
+      'title': title,
+      'body': body,
+      if (type == 'discount') 'discountKind': discountKind,
+      if (type == 'discount') 'discountValue': discountValue,
+      if (type == 'bonus') 'bonusWashes': bonusWashes,
+      if (type != 'announcement') 'packageId': ?packageId,
+      if (type != 'announcement') 'size': ?size,
+      if (type != 'announcement') 'maxUses': ?maxUses,
+      'imageUrl': ?imageUrl,
+      'validityDays': validityDays,
+      'segment': segment,
+      if (segment == 'manual') 'customerIds': customerIds,
+      if (sendAt != null) 'sendAt': sendAt.millisecondsSinceEpoch,
+    });
     final scheduled = (d['scheduledAt'] as num?)?.toInt();
     return (
       audience: (d['audience'] as num?)?.toInt() ?? 0,
@@ -160,81 +143,56 @@ class WashOfferService {
   }
 
   Future<void> saveAutomations(Map<String, OfferAutomation> automations) =>
-      _functions.httpsCallable('saveWashAutomations').call<Object?>({
+      Api.put('/v1/wash/offers/automations', {
         'automations': automations.map((k, v) => MapEntry(k, v.toCallable())),
       });
 
   /// صورة عرض خاصة (لو الإدارة سامحة) — في مساحة المغسلة نفسها.
   Future<String> uploadImage(String washId, File file) async {
-    final ext = file.path.split('.').last.toLowerCase();
-    final ref = FirebaseStorage.instance.ref(
-      'car_wash_media/$washId/offer_${DateTime.now().millisecondsSinceEpoch}.$ext',
-    );
-    await ref.putFile(
-      file,
-      SettableMetadata(contentType: ext == 'png' ? 'image/png' : 'image/jpeg'),
-    );
-    return ref.getDownloadURL();
+    final res = await Api.uploadFile('wash_offer', file);
+    return '${res['url']}';
   }
 
-  Future<void> stop(String offerId) => _offers.doc(offerId).update({
-    'status': 'stopped',
-    'stopped_at': FieldValue.serverTimestamp(),
-  });
+  Future<void> stop(String offerId) =>
+      Api.post('/v1/wash/offers/${Uri.encodeComponent(offerId)}/stop');
 
   // ------------------------- العميل -------------------------
 
-  Stream<List<WashOffer>> watchMyOffers(String uid) => _offers
-      .where('recipient_ids', arrayContains: uid)
-      .orderBy('created_at', descending: true)
-      .limit(30)
-      .snapshots()
-      .map((s) => s.docs.map(WashOffer.fromFirestore).toList());
+  Stream<List<WashOffer>> watchMyOffers(String uid) =>
+      liveQuery(() async => _offers(await Api.get('/v1/offers')), every: const Duration(minutes: 2));
 
   /// العميل فتح العرض (مرة واحدة — "فتحوه" عند المغسلة).
   Future<void> markOpened(String offerId, String uid) async {
     try {
-      await _offers.doc(offerId).collection('opens').doc(uid).set({
-        'opened_at': FieldValue.serverTimestamp(),
-      });
+      await Api.post('/v1/offers/${Uri.encodeComponent(offerId)}/open');
     } catch (_) {
-      // متسجّل قبل كده (القواعد بتمنع التعديل) — مش مشكلة
+      // مش مهم لو فشل — ده عدّاد بس
     }
   }
 
   Future<void> report(String offerId, String uid, String reason) =>
-      _offers.doc(offerId).collection('reports').doc(uid).set({
+      Api.post('/v1/offers/${Uri.encodeComponent(offerId)}/report', {
         'reason': reason.trim().length > 200
             ? reason.trim().substring(0, 200)
             : reason.trim(),
-        'reported_at': FieldValue.serverTimestamp(),
       });
 
   Future<bool> usedByMe(String offerId, String uid) async {
     try {
-      final doc = await _offers.doc(offerId).collection('uses').doc(uid).get();
-      return doc.exists;
+      final json = await Api.get('/v1/offers/${Uri.encodeComponent(offerId)}');
+      return (json['offer'] as Map?)?['used_by_me'] == true;
     } catch (_) {
       return false;
     }
   }
 
-  Stream<bool> watchMuted(String uid, String washId) => _db
-      .collection('users')
-      .doc(uid)
-      .snapshots()
-      .map(
-        (doc) => (doc.data()?['muted_offer_washes'] as List? ?? const [])
-            .contains(washId),
-      );
+  Stream<bool> watchMuted(String uid, String washId) => MeService.watch().map(
+    (user) => (user?['muted_offer_washes'] as List? ?? const []).contains(washId),
+  );
 
   /// إيقاف/تشغيل عروض مغسلة معيّنة للعميل.
   Future<void> setMuted(String uid, String washId, bool muted) =>
-      _db.collection('users').doc(uid).update({
-        'muted_offer_washes': muted
-            ? FieldValue.arrayUnion([washId])
-            : FieldValue.arrayRemove([washId]),
-      });
+      Api.put('/v1/offers/muted/${Uri.encodeComponent(washId)}', {'muted': muted});
 }
 
 /// عروض العميل السارية — مصدر واحد للتطبيق كله: بانر الرئيسية، شارة

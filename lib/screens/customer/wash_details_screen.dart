@@ -12,6 +12,7 @@ import 'customer_ui.dart';
 import 'customer_widgets.dart';
 import 'discover_cards.dart';
 import 'package_details_screen.dart';
+import 'marketplace_widgets.dart';
 
 enum _Tab { packages, branches, about }
 
@@ -65,6 +66,7 @@ class _WashDetailsScreenState extends State<WashDetailsScreen> {
 
   void _openPackage(WashPackage package) => Navigator.of(context).push(
     MaterialPageRoute(
+      settings: const RouteSettings(name: '/package_details'),
       builder: (_) => PackageDetailsScreen(
         package: package,
         wash: item,
@@ -234,7 +236,7 @@ class _WashDetailsScreenState extends State<WashDetailsScreen> {
               child: Row(
                 children: [
                   _Stat(
-                    value: '${item.packages.length}',
+                    value: '${item.items.length}',
                     label: 'washProfile.statPackages'.tr(),
                   ),
                   const VerticalDivider(width: 1, color: CUi.line),
@@ -297,7 +299,7 @@ class _WashDetailsScreenState extends State<WashDetailsScreen> {
           tab(
             _Tab.packages,
             'washProfile.tabPackages'.tr(
-              namedArgs: {'n': '${item.packages.length}'},
+              namedArgs: {'n': '${item.items.length}'},
             ),
           ),
           tab(
@@ -326,6 +328,29 @@ class _WashDetailsScreenState extends State<WashDetailsScreen> {
           onTap: () => _openPackage(package),
         ),
       ),
+    // منتجات وعروض المركز (زيوت / كفرات ...) متقسمة بالفئة
+    for (final group in groupByCategory(item.otherItems).entries) ...[
+      Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 10),
+        child: Text(
+          categoryLabel(group.key, context.locale.languageCode),
+          style: CText.section,
+        ),
+      ),
+      for (final p in group.value)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: ItemTile(
+            listing: PackageListing(package: p, wash: item),
+            showCenter: false,
+            onTap: () => openItem(
+              context,
+              PackageListing(package: p, wash: item),
+              fromWashScreen: true,
+            ),
+          ),
+        ),
+    ],
   ];
 
   List<Widget> _buildBranches() {

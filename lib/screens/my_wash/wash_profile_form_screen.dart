@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
+import '../../core/image_limits.dart';
 
 import '../../models/car_wash_models.dart';
 import '../../services/car_wash_repository.dart';
@@ -46,14 +46,8 @@ class _WashProfileFormScreenState extends State<WashProfileFormScreen> {
     super.dispose();
   }
 
-  Future<File?> _pick({required double maxWidth}) async {
-    final picked = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: maxWidth,
-      imageQuality: 85,
-    );
-    return picked == null ? null : File(picked.path);
-  }
+  Future<File?> _pick({required double maxWidth}) =>
+      pickImageForUpload(maxSide: maxWidth);
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;

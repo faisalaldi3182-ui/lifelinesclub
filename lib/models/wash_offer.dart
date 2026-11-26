@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:lifeliensclub/core/api/api_doc.dart';
 
 /// عرض من مغسلة لعملائها (`wash_offers/{id}`) — بيتعمل من السيرفر بس
 /// (`sendWashOffer` أو الحملات التلقائية)، والخصم أو الغسلات الهدية
@@ -123,9 +123,9 @@ class WashOffer {
     return (base - cut) / 100;
   }
 
-  factory WashOffer.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+  factory WashOffer.fromFirestore(ApiDoc doc) {
     final d = doc.data() ?? const {};
-    DateTime? date(Object? v) => v is Timestamp ? v.toDate() : null;
+    DateTime? date(Object? v) => apiDate(v);
     int? intOrNull(Object? v) => (v as num?)?.toInt();
     return WashOffer(
       id: doc.id,

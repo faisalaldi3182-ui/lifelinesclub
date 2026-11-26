@@ -1,8 +1,8 @@
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/api/api_client.dart';
 import '../../widgets/info_tip.dart';
 import '../../models/car_wash_models.dart';
 import '../../services/wash_card_service.dart';
@@ -57,6 +57,7 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
   Future<void> _scan() async {
     final code = await Navigator.of(context).push<String>(
       MaterialPageRoute(
+        settings: const RouteSettings(name: '/qr_scanner'),
         builder: (_) => QRScannerScreen(title: 'scanCard.scanTitle'.tr()),
       ),
     );
@@ -94,11 +95,11 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
         _requestId = WashCardService.newRequestId();
         _busy = false;
       });
-    } on FirebaseFunctionsException catch (e) {
+    } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e.message ?? 'scanCard.lookupError'.tr();
+        _error = (e.message.isEmpty ? 'scanCard.lookupError'.tr() : e.message);
       });
     } catch (_) {
       if (!mounted) return;
@@ -165,18 +166,18 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
         _busy = false;
         _result = result;
       });
-    } on FirebaseFunctionsException catch (e) {
+    } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
       // تكرار محتمل: الخصم التاني بس بعد تأكيد صريح
       if (e.code == 'already-exists' && !confirmRepeat) {
         final again = await _confirmRepeat(
-          e.message ?? 'scanCard.repeatTitle'.tr(),
+          (e.message.isEmpty ? 'scanCard.repeatTitle'.tr() : e.message),
         );
         if (again && mounted) await _redeem(confirmRepeat: true);
         return;
       }
-      setState(() => _error = e.message ?? 'scanCard.redeemError'.tr());
+      setState(() => _error = (e.message.isEmpty ? 'scanCard.redeemError'.tr() : e.message));
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -478,7 +479,15 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
                 ],
               ),
               const Divider(height: 26, color: Colors.white10),
-              _Line('scanCard.package'.tr(), packageName),
+              _Line(
+                card.isVoucher
+                    ? 'scanCard.voucherItem'.tr()
+                    : 'scanCard.package'.tr(),
+                card.quantity > 1
+                    ? '$packageName × ${card.quantity}'
+                    : packageName,
+                highlight: card.isVoucher,
+              ),
               if (size != null)
                 _Line(
                   'scanCard.size'.tr(),
@@ -487,16 +496,32 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
                 ),
               if (card.plate != null)
                 _Line('scanCard.plate'.tr(), card.plate!, highlight: true),
-              _Line(
-                'scanCard.remaining'.tr(),
-                'scanCard.remainingValue'.tr(
-                  namedArgs: {
-                    'n': '${card.washesRemaining}',
-                    'total': '${card.washesTotal}',
-                  },
+              // ماركة/موديل/لون سيارة العميل — يتأكد إنها نفس العربية
+              if (card.vehicle case final v?)
+                _Line(
+                  'scanCard.vehicle'.tr(),
+                  v.describe(context.locale.languageCode),
+                  highlight: true,
                 ),
-                highlight: true,
-              ),
+              if (card.isVoucher)
+                _Line(
+                  'scanCard.voucherStatus'.tr(),
+                  card.washesRemaining > 0
+                      ? 'scanCard.voucherNotUsed'.tr()
+                      : 'scanCard.voucherUsed'.tr(),
+                  highlight: true,
+                )
+              else
+                _Line(
+                  'scanCard.remaining'.tr(),
+                  'scanCard.remainingValue'.tr(
+                    namedArgs: {
+                      'n': '${card.washesRemaining}',
+                      'total': '${card.washesTotal}',
+                    },
+                  ),
+                  highlight: true,
+                ),
               _Line(
                 'scanCard.expires'.tr(),
                 card.expiresAt == null
@@ -575,7 +600,11 @@ class _ScanCardScreenState extends State<ScanCardScreen> {
                     ),
                   )
                 : const Icon(Icons.check_circle_rounded),
-            label: Text('scanCard.redeem'.tr()),
+            label: Text(
+              card.isVoucher
+                  ? 'scanCard.deliver'.tr()
+                  : 'scanCard.redeem'.tr(),
+            ),
           ),
         ],
         const SizedBox(height: 10),
@@ -658,7 +687,9 @@ class _Success extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         Text(
-          result.remaining > 0
+          card.isVoucher
+              ? 'scanCard.doneVoucher'.tr()
+              : result.remaining > 0
               ? 'scanCard.doneRemaining'.tr(
                   namedArgs: {
                     'n': '${result.remaining}',

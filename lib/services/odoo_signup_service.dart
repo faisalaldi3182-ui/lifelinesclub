@@ -1,7 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+
+import '../core/api/api_client.dart';
 
 /// نتيجة إنشاء/ربط حساب العميل في Odoo الخاص بالشريك.
 class OdooSignupResult {
@@ -14,67 +14,33 @@ class OdooSignupResult {
   final String? redirectUrl;
 }
 
-/// يستدعي Cloud Function `createOdooAccount` — هي التي تحمل مفتاح Odoo
-/// وتكلّم سيرفر الشريك؛ التطبيق لا يعرف المفتاح ولا عنوان Odoo إطلاقاً.
+/// بانرات الربط مع Odoo الخاص بالشريك. السيرفر هو اللي بيحمل مفتاح Odoo؛
+/// التطبيق ما يعرفش المفتاح ولا عنوان Odoo.
 class OdooSignupService {
   OdooSignupService._();
 
-  /// يسجّل خطوة العميل على بانر الربط (ضغط / وافق / رفض) في
-  /// `banners/{bannerId}/referrals/{uid}` — منها تُحسب عمولة الشريك في لوحة
-  /// الأدمن. النتيجة النهائية (اتعمل حساب...) تكتبها الـ Cloud Function فقط.
+  /// يسجّل خطوة العميل على بانر الربط (ضغط / وافق / رفض) — منها تُحسب
+  /// عمولة الشريك في لوحة الأدمن. السيرفر ما بيرجّعش سطر محسوم (اتعمل
+  /// حساب) لحالة أقدم.
   ///
   /// تتبّع فقط: أي فشل هنا لا يوقف إنشاء الحساب نفسه.
   static Future<void> recordStep({
     required String bannerId,
     required String status,
   }) async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
+    if (FirebaseAuth.instance.currentUser == null) return;
     try {
-      final firestore = FirebaseFirestore.instance;
-      final ref = firestore
-          .collection('banners')
-          .doc(bannerId)
-          .collection('referrals')
-          .doc(user.uid);
-      final existing = await ref.get();
-      final currentStatus = existing.data()?['status'];
-      // حساب اتعمل بالفعل — لا نرجّعه لحالة ضغط لو ضغط تاني
-      if (currentStatus == 'created' || currentStatus == 'already_linked') {
-        return;
-      }
-
-      final profile = (await firestore.collection('users').doc(user.uid).get())
-          .data();
-      await ref.set({
-        if (!existing.exists) 'user_id': user.uid,
-        'user_name': (profile?['name'] ?? '').toString(),
-        'user_phone': (profile?['phone'] ?? user.phoneNumber ?? '').toString(),
-        'status': status,
-        if (!existing.exists) 'clicked_at': FieldValue.serverTimestamp(),
-        'updated_at': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      await Api.put('/v1/banners/${Uri.encodeComponent(bannerId)}/referral', {'status': status});
     } catch (e) {
       debugPrint('⚠️ Failed to record banner referral ($status): $e');
     }
   }
 
-  /// يرمي [FirebaseFunctionsException] إن فشل الإنشاء على السيرفر.
+  /// الربط مع Odoo متوقف حالياً على السيرفر (الخطة اتغيّرت لفورم
+  /// الاشتراك). يرمي [ApiException].
   static Future<OdooSignupResult> createAccount({
     required String bannerId,
   }) async {
-    final result = await FirebaseFunctions.instance
-        .httpsCallable(
-          'createOdooAccount',
-          options: HttpsCallableOptions(timeout: const Duration(seconds: 40)),
-        )
-        .call<Map<String, dynamic>>({'bannerId': bannerId});
-
-    final data = result.data;
-    final redirect = data['redirectUrl'];
-    return OdooSignupResult(
-      alreadyLinked: data['alreadyLinked'] == true,
-      redirectUrl: redirect is String && redirect.isNotEmpty ? redirect : null,
-    );
+    throw const ApiException('unavailable', 'هذه الخدمة غير متاحة حالياً.');
   }
 }

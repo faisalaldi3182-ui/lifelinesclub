@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/api/api_client.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/contact_info.dart';
@@ -67,14 +67,11 @@ class _CartScreenState extends State<CartScreen> {
         totalItemsCount += qty;
       });
 
-      // 2. حفظ الطلب في Firestore عشان يسمع فوراً في "سجل الطلبات"
+      // 2. حفظ الطلب على السيرفر عشان يظهر فوراً في "سجل الطلبات"
       if (user != null) {
-        await FirebaseFirestore.instance.collection('orders').add({
-          'user_id': user.uid,
+        await Api.post('/v1/shop/orders', {
           'items_summary': itemsSummary.trim(),
-          'total_amount': totalItemsCount.toString(),
-          'status': 'قيد المعالجة',
-          'created_at': FieldValue.serverTimestamp(),
+          'total_amount': totalItemsCount,
         });
       }
 

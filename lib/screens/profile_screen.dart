@@ -10,6 +10,11 @@ import 'static_info_screen.dart';
 import 'customer/offer_screens.dart';
 import '../models/wash_offer.dart' show OffersAccess;
 import '../services/wash_offer_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'customer/customer_profile_header.dart';
+import 'customer/my_details_screen.dart';
+import 'customer/my_invoices_screen.dart';
 import 'customer/vehicles.dart';
 import '../services/account_service.dart';
 import '../widgets/delete_account_flow.dart';
@@ -65,6 +70,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ? WashOfferService().access()
       : Future.value(OffersAccess.none);
 
+  /// العميل المسجّل — الهيدر الكامل (صورة، أرقام، اكتمال الملف) محتاج
+  /// Firebase، فمن غيره (الاختبارات) بيظهر الكارت البسيط.
+  late final String? _customerUid =
+      _isCustomer && !widget.isGuest && Firebase.apps.isNotEmpty
+      ? FirebaseAuth.instance.currentUser?.uid
+      : null;
+
+  void _push(String route, Widget screen) => Navigator.push(
+    context,
+    MaterialPageRoute(
+      settings: RouteSettings(name: route),
+      builder: (_) => screen,
+    ),
+  );
+
   // ==========================================
   // ألوان التصميم المطابقة (Dark Neon)
   // ==========================================
@@ -99,6 +119,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
+        settings: const RouteSettings(name: '/static_info'),
         builder: (_) =>
             StaticInfoScreen(title: titleKey.tr(), contentKey: contentKey),
       ),
@@ -224,75 +245,82 @@ class _ProfileScreenState extends State<ProfileScreen> {
               // ==========================================
               // كارت البروفايل (Dark Neon)
               // ==========================================
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: cardDark,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.05),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.2),
-                      blurRadius: 15,
-                      offset: const Offset(0, 8),
+              if (_customerUid != null)
+                CustomerProfileHeader(
+                  uid: _customerUid,
+                  fallbackName: widget.userName,
+                  completedOrders: widget.completedOrders,
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: cardDark,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.05),
                     ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: neonYellow, width: 2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.2),
+                        blurRadius: 15,
+                        offset: const Offset(0, 8),
                       ),
-                      child: CircleAvatar(
-                        radius: 32,
-                        backgroundColor: Colors.white,
-                        child: Text(
-                          widget.userName.isNotEmpty
-                              ? widget.userName[0].toUpperCase()
-                              : 'L',
-                          style: const TextStyle(
-                            color: Colors.black,
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: neonYellow, width: 2),
+                        ),
+                        child: CircleAvatar(
+                          radius: 32,
+                          backgroundColor: Colors.white,
+                          child: Text(
+                            widget.userName.isNotEmpty
+                                ? widget.userName[0].toUpperCase()
+                                : 'L',
+                            style: const TextStyle(
+                              color: Colors.black,
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.userName,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.userName,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 6),
-                          // اللقب الديناميكي بدل شارة نوع الحساب الثابتة
-                          LoyaltyTitleBadge(
-                            completedOrders: widget.completedOrders,
-                            color: neonYellow,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
+                            const SizedBox(height: 6),
+                            // اللقب الديناميكي بدل شارة نوع الحساب الثابتة
+                            LoyaltyTitleBadge(
+                              completedOrders: widget.completedOrders,
+                              color: neonYellow,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
               const SizedBox(height: 14),
 
               // ==========================================
@@ -346,6 +374,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   () => Navigator.push(
                     context,
                     MaterialPageRoute(
+                      settings: const RouteSettings(
+                        name: '/edit_business_profile',
+                      ),
                       builder: (_) => const EditBusinessProfileScreen(),
                     ),
                   ),
@@ -356,7 +387,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   'profile.myWashSubtitle'.tr(),
                   () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const MyCarWashScreen()),
+                    MaterialPageRoute(
+                      settings: const RouteSettings(name: '/my_car_wash'),
+                      builder: (_) => const MyCarWashScreen(),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 28),
@@ -382,6 +416,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   () => Navigator.push(
                     context,
                     MaterialPageRoute(
+                      settings: const RouteSettings(name: '/quotation_history'),
                       builder: (_) => QuotationHistoryScreen(
                         userName: widget.userName,
                         userPhone: widget.userPhone.isEmpty
@@ -398,11 +433,65 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   'profile.walletSubtitle'.tr(),
                   () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const WalletScreen()),
+                    MaterialPageRoute(
+                      settings: const RouteSettings(name: '/wallet'),
+                      builder: (_) => const WalletScreen(),
+                    ),
                   ),
                 ),
               ],
             ],
+            // ==========================================
+            // حسابي (العميل): بياناتي، سياراتي، فواتيري، عروضي
+            // ==========================================
+            if (_isCustomer && !widget.isGuest) ...[
+              Text(
+                'customerProfile.account'.tr(),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 14),
+              _buildProfileOption(
+                Icons.badge_outlined,
+                'myDetails.title'.tr(),
+                'myDetails.menuHint'.tr(),
+                () => _push('/my_details', const MyDetailsScreen()),
+              ),
+              _buildProfileOption(
+                Icons.directions_car_rounded,
+                'vehicles.title'.tr(),
+                'vehicles.menuHint'.tr(),
+                () => _push('/my_vehicles', const MyVehiclesScreen()),
+              ),
+              _buildProfileOption(
+                Icons.receipt_long_rounded,
+                'myInvoices.title'.tr(),
+                'myInvoices.menuHint'.tr(),
+                () => _push('/my_invoices', const MyInvoicesScreen()),
+              ),
+            ],
+            // "عروضي": بيظهر بس لما الإدارة تفتح الموديول للعميل ده
+            if (_isCustomer)
+              FutureBuilder<OffersAccess>(
+                future: _offersAccess,
+                builder: (context, snap) => snap.data?.customer != true
+                    ? const SizedBox.shrink()
+                    : _buildProfileOption(
+                        Icons.local_offer_rounded,
+                        'washOffer.myTitle'.tr(),
+                        'washOffer.menuHint'.tr(),
+                        () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            settings: const RouteSettings(name: '/my_offers'),
+                            builder: (_) => const MyOffersScreen(),
+                          ),
+                        ),
+                      ),
+              ),
             const SizedBox(height: 28),
 
             // ==========================================
@@ -417,34 +506,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            if (_isCustomer)
-              _buildProfileOption(
-                Icons.directions_car_rounded,
-                'vehicles.title'.tr(),
-                'vehicles.menuHint'.tr(),
-                () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const MyVehiclesScreen()),
-                ),
-              ),
-            // "عروضي": بيظهر بس لما الإدارة تفتح الموديول للعميل ده
-            if (_isCustomer)
-              FutureBuilder<OffersAccess>(
-                future: _offersAccess,
-                builder: (context, snap) => snap.data?.customer != true
-                    ? const SizedBox.shrink()
-                    : _buildProfileOption(
-                        Icons.local_offer_rounded,
-                        'washOffer.myTitle'.tr(),
-                        'washOffer.menuHint'.tr(),
-                        () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const MyOffersScreen(),
-                          ),
-                        ),
-                      ),
-              ),
             if (!_isCustomer)
               _buildProfileOption(
                 Icons.storefront_rounded,
@@ -452,7 +513,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 'profile.ourAgentsSubtitle'.tr(),
                 () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const AgentsScreen()),
+                  MaterialPageRoute(
+                    settings: const RouteSettings(name: '/agents'),
+                    builder: (_) => const AgentsScreen(),
+                  ),
                 ),
               ),
             _buildProfileOption(

@@ -56,216 +56,8 @@ class _DynamicBannerSliderState extends State<DynamicBannerSlider> {
     super.dispose();
   }
 
-  void _openOffersScreen() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        settings: const RouteSettings(name: '/offers'),
-        builder: (context) => OffersScreen(userRole: widget.userRole),
-      ),
-    );
-  }
-
-  void _handleBannerTap(BannerModel banner) {
-    switch (banner.actionType) {
-      case BannerActionType.product:
-        final String? productId = banner.targetProductId;
-        if (productId != null && productId.isNotEmpty) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              settings: const RouteSettings(name: '/products'),
-              builder: (context) => ProductsScreen(initialProductId: productId),
-            ),
-          );
-        } else {
-          _openOffersScreen();
-        }
-        break;
-      case BannerActionType.external:
-        _openBannerExternalLink(banner.externalLink);
-        break;
-      case BannerActionType.leadForm:
-        if (!ensureSignedIn(context)) return;
-        showLeadFormSheet(context, banner);
-        break;
-      case BannerActionType.odooSignup:
-        _handleOdooSignup(banner);
-        break;
-      case BannerActionType.marketing:
-        _openOffersScreen();
-        break;
-      case BannerActionType.none:
-        break;
-    }
-  }
-
-  Future<void> _openBannerExternalLink(String? link) async {
-    final Uri? uri = link == null ? null : Uri.tryParse(link);
-    if (uri == null) return;
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('home.bannerLinkError'.tr()),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      }
-    }
-  }
-
-  /// بانر الشريك: موافقة العميل على مشاركة بياناته ← إنشاء حسابه في Odoo
-  /// عبر الـ Cloud Function ← فتح تطبيق/موقع الشريك.
-  Future<void> _handleOdooSignup(BannerModel banner) async {
-    // الخطوات تُكتب بالترتيب: الضغطة أولاً ثم القرار، حتى لا تصل "ضغط"
-    // بعد "وافق" فتُرجِع الحالة للخلف.
-    final Future<void> clickRecorded = OdooSignupService.recordStep(
-      bannerId: banner.id,
-      status: 'clicked',
-    );
-    final bool? agreed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF16121F),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
-        ),
-        title: Text(
-          'odooSignup.consentTitle'.tr(),
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-          ),
-        ),
-        content: Text(
-          'odooSignup.consentBody'.tr(),
-          style: const TextStyle(color: Color(0xFFB8B5C0), height: 1.6),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(
-              'odooSignup.cancel'.tr(),
-              style: const TextStyle(color: Color(0xFF8E8E93)),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _neonColor,
-              foregroundColor: Colors.black,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: Text(
-              'odooSignup.agree'.tr(),
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-    );
-    await clickRecorded;
-    if (agreed != true) {
-      OdooSignupService.recordStep(bannerId: banner.id, status: 'declined');
-      return;
-    }
-    if (!mounted) return;
-    // ننتظرها حتى تُسجَّل الموافقة قبل أن تكتب الـ Function النتيجة
-    await OdooSignupService.recordStep(
-      bannerId: banner.id,
-      status: 'consented',
-    );
-    if (!mounted) return;
-
-    final NavigatorState rootNavigator = Navigator.of(
-      context,
-      rootNavigator: true,
-    );
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => PopScope(
-        canPop: false,
-        child: Center(
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: const Color(0xFF16121F),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CircularProgressIndicator(color: _neonColor),
-                const SizedBox(height: 16),
-                Text(
-                  'odooSignup.creating'.tr(),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    decoration: TextDecoration.none,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-
-    OdooSignupResult? result;
-    String errorKey = 'odooSignup.error';
-    try {
-      result = await OdooSignupService.createAccount(bannerId: banner.id);
-    } on ApiException catch (e) {
-      if (e.code == 'not-found' || e.code == 'failed-precondition' || e.code == 'unavailable') {
-        errorKey = 'odooSignup.unavailable';
-      }
-      debugPrint('⚠️ createOdooAccount failed: ${e.code} ${e.message}');
-    } catch (e) {
-      debugPrint('⚠️ createOdooAccount failed: $e');
-    }
-
-    rootNavigator.pop(); // إغلاق مؤشر التحميل
-    if (!mounted) return;
-
-    if (result == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(errorKey.tr()),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
-      return;
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          (result.alreadyLinked
-                  ? 'odooSignup.alreadyLinked'
-                  : 'odooSignup.success')
-              .tr(),
-          style: const TextStyle(
-            color: Colors.black,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        backgroundColor: _neonColor,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        margin: const EdgeInsets.all(16),
-      ),
-    );
-    await _openBannerExternalLink(result.redirectUrl);
-  }
+  void _handleBannerTap(BannerModel banner) =>
+      handleBannerTap(context, banner, userRole: widget.userRole);
 
   void _copyBannerPromoCode(String code) {
     Clipboard.setData(ClipboardData(text: code));
@@ -657,4 +449,226 @@ class _DashedRRectPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _DashedRRectPainter oldDelegate) =>
       oldDelegate.color != color || oldDelegate.radius != radius;
+}
+
+const Color _bannerNeon = Color(0xFFCFF700);
+
+/// روابط داخل التطبيق من البانرات (lifelines://...). الواجهة الجديدة بتسجّل
+/// [handler]؛ لو رجّع true يبقى الرابط اتفتح جوه التطبيق.
+abstract final class BannerLinks {
+  static bool Function(BuildContext context, Uri uri)? handler;
+}
+
+void openBannerOffers(BuildContext context, String userRole) {
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      settings: const RouteSettings(name: '/offers'),
+      builder: (context) => OffersScreen(userRole: userRole),
+    ),
+  );
+}
+
+/// الضغط على بانر — نفس السلوك في كل الشاشات.
+void handleBannerTap(BuildContext context, BannerModel banner, {required String userRole}) {
+  switch (banner.actionType) {
+    case BannerActionType.product:
+      final String? productId = banner.targetProductId;
+      if (productId != null && productId.isNotEmpty) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            settings: const RouteSettings(name: '/products'),
+            builder: (context) => ProductsScreen(initialProductId: productId),
+          ),
+        );
+      } else {
+        openBannerOffers(context, userRole);
+      }
+      break;
+    case BannerActionType.external:
+      openBannerLink(context, banner.externalLink);
+      break;
+    case BannerActionType.leadForm:
+      if (!ensureSignedIn(context)) return;
+      showLeadFormSheet(context, banner);
+      break;
+    case BannerActionType.odooSignup:
+      runBannerOdooSignup(context, banner);
+      break;
+    case BannerActionType.marketing:
+      openBannerOffers(context, userRole);
+      break;
+    case BannerActionType.none:
+      break;
+  }
+}
+
+Future<void> openBannerLink(BuildContext context, String? link) async {
+  final Uri? uri = link == null ? null : Uri.tryParse(link);
+  if (uri == null) return;
+  // رابط داخل التطبيق (مركز / منتج) — الواجهة الجديدة بتسجّل المعالج
+  if (uri.scheme == 'lifelines' && BannerLinks.handler?.call(context, uri) == true) return;
+  try {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('home.bannerLinkError'.tr()),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
+}
+
+/// بانر الشريك: موافقة العميل على مشاركة بياناته ← إنشاء حسابه في Odoo
+/// عبر الـ Cloud Function ← فتح تطبيق/موقع الشريك.
+Future<void> runBannerOdooSignup(BuildContext context, BannerModel banner) async {
+  // الخطوات تُكتب بالترتيب: الضغطة أولاً ثم القرار، حتى لا تصل "ضغط"
+  // بعد "وافق" فتُرجِع الحالة للخلف.
+  final Future<void> clickRecorded = OdooSignupService.recordStep(
+    bannerId: banner.id,
+    status: 'clicked',
+  );
+  final bool? agreed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      backgroundColor: const Color(0xFF16121F),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      title: Text(
+        'odooSignup.consentTitle'.tr(),
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+          fontSize: 18,
+        ),
+      ),
+      content: Text(
+        'odooSignup.consentBody'.tr(),
+        style: const TextStyle(color: Color(0xFFB8B5C0), height: 1.6),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: Text(
+            'odooSignup.cancel'.tr(),
+            style: const TextStyle(color: Color(0xFF8E8E93)),
+          ),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: _bannerNeon,
+            foregroundColor: Colors.black,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          child: Text(
+            'odooSignup.agree'.tr(),
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
+    ),
+  );
+  await clickRecorded;
+  if (agreed != true) {
+    OdooSignupService.recordStep(bannerId: banner.id, status: 'declined');
+    return;
+  }
+  if (!context.mounted) return;
+  // ننتظرها حتى تُسجَّل الموافقة قبل أن تكتب الـ Function النتيجة
+  await OdooSignupService.recordStep(
+    bannerId: banner.id,
+    status: 'consented',
+  );
+  if (!context.mounted) return;
+
+  final NavigatorState rootNavigator = Navigator.of(
+    context,
+    rootNavigator: true,
+  );
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => PopScope(
+      canPop: false,
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: const Color(0xFF16121F),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(color: _bannerNeon),
+              const SizedBox(height: 16),
+              Text(
+                'odooSignup.creating'.tr(),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  decoration: TextDecoration.none,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  OdooSignupResult? result;
+  String errorKey = 'odooSignup.error';
+  try {
+    result = await OdooSignupService.createAccount(bannerId: banner.id);
+  } on ApiException catch (e) {
+    if (e.code == 'not-found' || e.code == 'failed-precondition' || e.code == 'unavailable') {
+      errorKey = 'odooSignup.unavailable';
+    }
+    debugPrint('⚠️ createOdooAccount failed: ${e.code} ${e.message}');
+  } catch (e) {
+    debugPrint('⚠️ createOdooAccount failed: $e');
+  }
+
+  rootNavigator.pop(); // إغلاق مؤشر التحميل
+  if (!context.mounted) return;
+
+  if (result == null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(errorKey.tr()),
+        backgroundColor: Colors.redAccent,
+      ),
+    );
+    return;
+  }
+
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        (result.alreadyLinked
+                ? 'odooSignup.alreadyLinked'
+                : 'odooSignup.success')
+            .tr(),
+        style: const TextStyle(
+          color: Colors.black,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      backgroundColor: _bannerNeon,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      margin: const EdgeInsets.all(16),
+    ),
+  );
+  if (context.mounted) await openBannerLink(context, result.redirectUrl);
 }

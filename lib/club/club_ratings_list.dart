@@ -1,0 +1,125 @@
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
+import 'package:flutter/material.dart';
+
+import '../core/api/api_client.dart';
+import 'club_theme.dart';
+import 'club_widgets.dart';
+
+/// تقييمات المركز (المتوسط + آخر التعليقات).
+class ClubRatingsList extends StatefulWidget {
+  const ClubRatingsList({super.key, required this.washId});
+
+  final String washId;
+
+  @override
+  State<ClubRatingsList> createState() => _ClubRatingsListState();
+}
+
+class _ClubRatingsListState extends State<ClubRatingsList> {
+  late final Future<Map<String, dynamic>> _load =
+      Api.get('/v1/catalog/centers/${Uri.encodeComponent(widget.washId)}/ratings');
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
+    future: _load,
+    builder: (context, snap) {
+      if (snap.connectionState != ConnectionState.done) {
+        return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
+      }
+      final data = snap.data;
+      final list = [for (final r in (data?['ratings'] as List? ?? const [])) if (r is Map) r];
+      final avg = (data?['average'] as num?)?.toDouble();
+      final count = (data?['count'] as num?)?.toInt() ?? 0;
+      if (snap.hasError || count == 0) {
+        return ClubEmpty(icon: Icons.star_outline_rounded, title: 'club.noRatings'.tr(), body: 'club.noRatingsBody'.tr());
+      }
+      final lang = context.locale.languageCode;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ClubCard(
+            child: Row(
+              children: [
+                Text(avg!.toStringAsFixed(1), style: ClubText.h1.copyWith(fontSize: 34)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _Stars(value: avg.round(), size: 18),
+                      Text('club.ratingsCount'.plural(count), style: ClubText.small),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (final r in list) ...[
+            ClubCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      _Stars(value: (r['stars'] as num?)?.toInt() ?? 0, size: 15),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          [
+                            if ('${r['customer_first_name'] ?? ''}'.isNotEmpty) '${r['customer_first_name']}',
+                            if ('${r['branch_name'] ?? ''}'.isNotEmpty) '${r['branch_name']}',
+                          ].join(' • '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: ClubText.small,
+                        ),
+                      ),
+                      if (apiDate(r['created_at']) case final d?)
+                        Text(DateFormat.MMMd(lang).format(d), style: ClubText.small),
+                    ],
+                  ),
+                  if ((r['tags'] as List?)?.isNotEmpty ?? false) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final t in r['tags'] as List)
+                          ClubPill('club.tag.$t'.tr(), background: Club.surfaceAlt, color: Club.text, height: 24),
+                      ],
+                    ),
+                  ],
+                  if ('${r['comment'] ?? ''}'.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text('${r['comment']}', style: ClubText.body.copyWith(fontWeight: FontWeight.w500, height: 1.6)),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ],
+      );
+    },
+  );
+}
+
+class _Stars extends StatelessWidget {
+  const _Stars({required this.value, required this.size});
+
+  final int value;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 1; i <= 5; i++)
+          Icon(i <= value ? Icons.star_rounded : Icons.star_outline_rounded, size: size, color: i <= value ? Club.star : Club.handle),
+      ],
+    ),
+  );
+}

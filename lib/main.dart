@@ -7,6 +7,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_options.dart';
+import 'club/club_theme.dart';
 import 'core/app_theme.dart';
 import 'core/image_limits.dart';
 import 'core/push_notification_service.dart';
@@ -74,6 +75,8 @@ void main() async {
   AppBinding.ensureInitialized();
   await _forceArabicDefaultOnce();
   await EasyLocalization.ensureInitialized();
+  // المظهر اللي اختاره العميل (فاتح / داكن / حسب الجهاز)
+  await Club.loadMode();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   _initCrashReporting();
   await _activateAppCheck();

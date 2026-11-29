@@ -159,6 +159,9 @@ class FakeApiServer {
       }
       return _washBundle(id);
     }
+    if (path == '/v1/banners') {
+      return {'items': [for (final d in db.docsIn('banners')) _row(d)]};
+    }
     if (path == '/v1/service-categories') {
       return {'items': [for (final d in db.docsIn('service_categories')) _row(d)]};
     }

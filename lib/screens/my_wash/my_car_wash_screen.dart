@@ -18,6 +18,7 @@ import 'scan_card_screen.dart';
 import 'wash_customers_screen.dart';
 import 'wash_offers_screen.dart';
 import 'wash_profile_form_screen.dart';
+import 'wash_product_orders_screen.dart';
 import 'wash_ui.dart';
 
 /// "مغسلتي": بروفايل المغسلة اللي هيظهر للعملاء + فروعها + باقاتها.
@@ -312,6 +313,20 @@ class _MyCarWashScreenState extends State<MyCarWashScreen> {
           ),
           icon: const Icon(Icons.people_alt_outlined, color: WashUi.neon),
           label: Text('washCustomers.title'.tr()),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: () => _open(const WashProductOrdersScreen()),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.white,
+            minimumSize: const Size.fromHeight(48),
+            side: const BorderSide(color: Colors.white24),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          icon: const Icon(Icons.local_shipping_outlined, color: WashUi.neon),
+          label: Text('washProductOrders.title'.tr()),
         ),
         // عروض لعملائي: بتظهر بس لو الإدارة فعّلتها للمغسلة دي
         FutureBuilder<OffersAccess>(

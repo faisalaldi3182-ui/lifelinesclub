@@ -2,6 +2,7 @@ import 'dart:developer' as developer;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -15,6 +16,8 @@ import '../widgets/delete_account_flow.dart';
 import 'home_screen.dart';
 import 'complete_profile_screen.dart';
 import 'static_info_screen.dart';
+import '../club/club_theme.dart';
+import '../club/club_widgets.dart';
 
 enum _BlockedAccountChoice { signOut, deleteAccount }
 
@@ -49,13 +52,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  // ==========================================
-  // ألوان التصميم الفخم (Dark Neon)
-  // ==========================================
-  final Color bgDark = const Color(0xFF101015);
-  final Color cardDark = const Color(0xFF1A1A24);
-  final Color neonYellow = const Color(0xFFD8FA00);
-  final Color textDim = const Color(0xFF8E8E93);
 
   @override
   void initState() {
@@ -300,9 +296,9 @@ class _LoginScreenState extends State<LoginScreen> {
   /// يفتحان نفس الصفحات الموجودة في شاشة الحساب.
   Widget _buildLegalConsent() {
     final TextStyle baseStyle = TextStyle(
-      color: textDim,
-      fontSize: 11.5,
-      height: 1.6,
+      color: Club.muted,
+      fontSize: 12,
+      height: 1.7,
     );
 
     InlineSpan link(String titleKey, String contentKey) => WidgetSpan(
@@ -320,7 +316,7 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Text(
           titleKey.tr(),
           style: baseStyle.copyWith(
-            color: neonYellow,
+            color: Club.strong,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -355,15 +351,15 @@ class _LoginScreenState extends State<LoginScreen> {
         builder: (dialogContext) => PopScope(
           canPop: false,
           child: AlertDialog(
-            backgroundColor: cardDark,
+            backgroundColor: Club.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(24),
             ),
-            icon: Icon(Icons.storefront_rounded, color: neonYellow, size: 40),
+            icon: Icon(Icons.storefront_rounded, color: Club.strong, size: 40),
             content: Text(
               'login.businessOnlyMessage'.tr(),
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, height: 1.6),
+              style: TextStyle(color: Club.text, height: 1.6),
             ),
             actionsAlignment: MainAxisAlignment.spaceBetween,
             actions: [
@@ -374,8 +370,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 child: Text(
                   'login.businessOnlyDeleteButton'.tr(),
-                  style: const TextStyle(
-                    color: Colors.redAccent,
+                  style: TextStyle(
+                    color: Club.danger,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -386,7 +382,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Text(
                   'login.businessOnlySignOutButton'.tr(),
                   style: TextStyle(
-                    color: neonYellow,
+                    color: Club.strong,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -434,24 +430,18 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildGuestButton() {
-    return TextButton.icon(
+    return TextButton(
       onPressed: _browseAsGuest,
-      icon: Icon(Icons.storefront_outlined, color: neonYellow, size: 20),
-      label: Text(
-        'login.browseAsGuest'.tr(),
-        style: TextStyle(
-          color: neonYellow,
-          fontWeight: FontWeight.bold,
+      style: TextButton.styleFrom(
+        foregroundColor: Club.muted,
+        minimumSize: const Size.fromHeight(44),
+        textStyle: const TextStyle(
+          fontFamily: 'IBMPlexSansArabic',
+          fontWeight: FontWeight.w600,
           fontSize: 14,
         ),
       ),
-      style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: neonYellow.withValues(alpha: 0.35)),
-        ),
-      ),
+      child: Text('login.browseAsGuest'.tr()),
     );
   }
 
@@ -460,112 +450,134 @@ class _LoginScreenState extends State<LoginScreen> {
       SnackBar(
         content: Text(
           message,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
         ),
-        backgroundColor: neonYellow,
+        backgroundColor: Club.ink,
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
+  InputDecoration _fieldDecoration({String? hint, Widget? prefix}) => InputDecoration(
+    hintText: hint,
+    hintStyle: TextStyle(color: Club.faint),
+    prefixIcon: prefix,
+    prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+    counterText: '',
+    filled: true,
+    fillColor: Club.surface,
+    contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: BorderSide(color: Club.line, width: 1.5),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: BorderSide(color: Club.strong, width: 2),
+    ),
+    errorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: BorderSide(color: Club.danger, width: 1.5),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: BorderSide(color: Club.danger, width: 2),
+    ),
+  );
+
+  void _editPhone() => setState(() {
+    _otpSent = false;
+    _otpController.clear();
+  });
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: bgDark,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 24.0,
-              vertical: 16.0,
-            ),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // اللوجو أو الصورة الشخصية بتوهج نيون
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: neonYellow.withValues(alpha: 0.3),
-                          width: 2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: neonYellow.withValues(alpha: 0.15),
-                            blurRadius: 30,
-                            offset: const Offset(0, 10),
+    Club.resolve(context);
+    final inset = MediaQuery.paddingOf(context);
+    return Theme(
+      data: Club.theme(Theme.of(context)),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: Club.overlay,
+        child: Scaffold(
+          backgroundColor: Club.header,
+          body: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // الرأس الأسود: الشعار + العنوان
+                Padding(
+                  padding: EdgeInsets.fromLTRB(24, inset.top + 20, 24, 40),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          if (_otpSent)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 12),
+                              child: ClubCircleButton(
+                                icon: Icons.arrow_back_rounded,
+                                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                                onTap: _isLoading ? null : _editPhone,
+                              ),
+                            ),
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: Club.lime,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: const Icon(Icons.local_car_wash_rounded, color: Club.ink),
+                          ),
+                          const SizedBox(width: 10),
+                          const Text(
+                            'LIFELINES CLUB',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 2.5,
+                              fontSize: 13,
+                            ),
                           ),
                         ],
                       ),
-                      child: ClipOval(
-                        child: Image.asset(
-                          'assets/a.jpg',
-                          width: 110,
-                          height: 110,
-                          fit: BoxFit.cover,
+                      const SizedBox(height: 26),
+                      Text(
+                        _otpSent
+                            ? 'login.enterOtpTitle'.tr()
+                            : 'login.welcomeTitle'.tr(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-
-                  // النصوص الترحيبية
-                  Text(
-                    _otpSent
-                        ? 'login.enterOtpTitle'.tr()
-                        : 'login.welcomeTitle'.tr(),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _otpSent
-                        ? 'login.otpSentSubtitle'.tr()
-                        : 'login.welcomeSubtitle'.tr(),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: textDim, fontSize: 13, height: 1.4),
-                  ),
-                  const SizedBox(height: 36),
-
-                  // كارت الإدخال الأساسي
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: cardDark,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.05),
+                      const SizedBox(height: 6),
+                      Text(
+                        _otpSent
+                            ? 'login.otpSentSubtitle'.tr()
+                            : 'login.welcomeSubtitle'.tr(),
+                        style: const TextStyle(color: Club.onInkDim, fontSize: 14, height: 1.5),
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.2),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    ],
+                  ),
+                ),
+                // الورقة المنحنية: الإدخال
+                Expanded(
+                  child: ClubSheet(
+                    padding: EdgeInsets.zero,
+                    child: ListView(
+                      padding: EdgeInsets.fromLTRB(24, 44, 24, 20 + inset.bottom),
                       children: [
                         if (!_otpSent) ...[
                           Text(
                             'login.phoneLabel'.tr(),
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: textDim,
+                              fontWeight: FontWeight.w700,
+                              color: Club.text,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -573,76 +585,41 @@ class _LoginScreenState extends State<LoginScreen> {
                             controller: _phoneController,
                             keyboardType: TextInputType.phone,
                             textDirection: TextDirection.ltr,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
+                            style: TextStyle(
+                              color: Club.text,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 18,
+                              letterSpacing: 1,
                             ),
-                            decoration: InputDecoration(
-                              hintText: '5xxxxxxxx',
-                              hintStyle: TextStyle(
-                                color: textDim.withValues(alpha: 0.5),
-                              ),
-                              prefixText: '+966 ',
-                              prefixStyle: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: neonYellow,
-                                fontSize: 16,
-                              ),
-                              prefixIcon: Icon(
-                                Icons.phone_iphone_rounded,
-                                color: neonYellow,
-                              ),
-                              filled: true,
-                              fillColor: bgDark,
-                              contentPadding: const EdgeInsets.symmetric(
-                                vertical: 16,
-                                horizontal: 16,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: BorderSide.none,
+                            decoration: _fieldDecoration(
+                              hint: '5XXXXXXXX',
+                              prefix: Padding(
+                                padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+                                child: Text(
+                                  '+966',
+                                  textDirection: TextDirection.ltr,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: Club.text,
+                                    fontSize: 16,
+                                  ),
+                                ),
                               ),
                             ),
                             validator: (value) => value == null || value.isEmpty
                                 ? 'login.phoneRequired'.tr()
                                 : null,
                           ),
-                          const SizedBox(height: 24),
-
-                          // زر إرسال الرمز
-                          SizedBox(
-                            height: 52,
-                            child: ElevatedButton(
-                              onPressed: _isLoading ? null : _sendOtp,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: neonYellow,
-                                foregroundColor: Colors.black,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                elevation: 0,
-                              ),
-                              child: _isLoading
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        color: Colors.black,
-                                        strokeWidth: 2.5,
-                                      ),
-                                    )
-                                  : Text(
-                                      'login.sendOtpButton'.tr(),
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 14),
                           _buildLegalConsent(),
+                          const SizedBox(height: 22),
+                          ClubPrimaryButton(
+                            label: 'login.sendOtpButton'.tr(),
+                            loading: _isLoading,
+                            onPressed: _sendOtp,
+                          ),
+                          const SizedBox(height: 8),
+                          _buildGuestButton(),
                         ],
 
                         // ==========================================
@@ -654,8 +631,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: textDim,
+                              fontWeight: FontWeight.w700,
+                              color: Club.muted,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -663,79 +640,32 @@ class _LoginScreenState extends State<LoginScreen> {
                             controller: _otpController,
                             keyboardType: TextInputType.number,
                             textAlign: TextAlign.center,
+                            textDirection: TextDirection.ltr,
                             maxLength: 6,
+                            autofocus: true,
                             style: TextStyle(
-                              color: neonYellow,
-                              fontSize: 26,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 12,
+                              color: Club.text,
+                              fontSize: 28,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 14,
                             ),
-                            decoration: InputDecoration(
-                              hintText: '••••••',
-                              hintStyle: TextStyle(
-                                color: textDim.withValues(alpha: 0.3),
-                              ),
-                              counterText: '',
-                              filled: true,
-                              fillColor: bgDark,
-                              contentPadding: const EdgeInsets.symmetric(
-                                vertical: 16,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
+                            decoration: _fieldDecoration(hint: '••••••'),
                           ),
                           const SizedBox(height: 24),
-
-                          // زر تأكيد الدخول
-                          SizedBox(
-                            height: 52,
-                            child: ElevatedButton(
-                              onPressed: _isLoading ? null : _verifyOtp,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: neonYellow,
-                                foregroundColor: Colors.black,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                elevation: 0,
-                              ),
-                              child: _isLoading
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        color: Colors.black,
-                                        strokeWidth: 2.5,
-                                      ),
-                                    )
-                                  : Text(
-                                      'login.confirmButton'.tr(),
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                            ),
+                          ClubPrimaryButton(
+                            label: 'login.confirmButton'.tr(),
+                            loading: _isLoading,
+                            onPressed: _verifyOtp,
                           ),
-                          const SizedBox(height: 12),
-
-                          // زر تعديل الرقم
+                          const SizedBox(height: 8),
                           if (!_isLoading)
                             TextButton(
-                              onPressed: () {
-                                setState(() {
-                                  _otpSent = false;
-                                  _otpController.clear();
-                                });
-                              },
+                              onPressed: _editPhone,
+                              style: TextButton.styleFrom(foregroundColor: Club.muted),
                               child: Text(
                                 'login.editPhoneButton'.tr(),
-                                style: TextStyle(
-                                  color: textDim,
-                                  fontWeight: FontWeight.bold,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 13,
                                 ),
                               ),
@@ -744,12 +674,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       ],
                     ),
                   ),
-                  if (!_otpSent) ...[
-                    const SizedBox(height: 20),
-                    _buildGuestButton(),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

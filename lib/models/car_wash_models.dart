@@ -89,7 +89,13 @@ class CarWashProfile {
     required this.isOpen,
     this.serviceCategories = const ['wash'],
     this.requestedCategories = const [],
+    this.ratingAvg,
+    this.ratingCount = 0,
   });
+
+  /// متوسط تقييم العملاء (`null` لو ما فيه تقييمات).
+  final double? ratingAvg;
+  final int ratingCount;
 
   /// الفئات المعتمدة من الإدارة (اللي المركز يقدر يبيع فيها).
   final List<String> serviceCategories;
@@ -124,6 +130,8 @@ class CarWashProfile {
       isOpen: d['is_open'] != false,
       serviceCategories: _strings(d['service_categories'], const ['wash']),
       requestedCategories: _strings(d['requested_categories'], const []),
+      ratingAvg: double.tryParse('${d['rating_avg'] ?? ''}'),
+      ratingCount: d['rating_count'] is num ? (d['rating_count'] as num).toInt() : 0,
     );
   }
 }

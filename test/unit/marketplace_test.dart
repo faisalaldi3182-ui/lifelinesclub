@@ -126,7 +126,8 @@ void main() {
   });
 
   test('who may try the new version', () {
-    expect(AppV2.isAllowed(null, 'u1'), isFalse);
+    // مفيش إعداد على السيرفر = الشكل الجديد للكل
+    expect(AppV2.isAllowed(null, 'u1'), isTrue);
     expect(AppV2.isAllowed({'mode': 'off'}, 'u1'), isFalse);
     expect(AppV2.isAllowed({'mode': 'all'}, null), isTrue);
     expect(

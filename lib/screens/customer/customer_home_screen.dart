@@ -3,7 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../v2/app_v2.dart';
-import '../../v2/v2_shell.dart';
+import '../../club/club_shell.dart';
 
 import '../my_wash/wash_ui.dart';
 import 'customer_ui.dart';
@@ -40,7 +40,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
     valueListenable: AppV2.enabled,
     builder: (context, v2, _) => v2
-        ? V2Shell(userName: widget.userName, profileTab: widget.profileTab)
+        ? ClubShell(userName: widget.userName, profileTab: widget.profileTab)
         : _buildClassic(context),
   );
 

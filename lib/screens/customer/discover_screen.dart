@@ -669,7 +669,7 @@ class TryNewLookBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
     valueListenable: AppV2.available,
-    builder: (context, available, _) => !available
+    builder: (context, available, _) => !available || !AppV2.userChoice
         ? const SizedBox.shrink()
         : Padding(
             padding: const EdgeInsets.fromLTRB(CUi.gutter, 14, CUi.gutter, 0),

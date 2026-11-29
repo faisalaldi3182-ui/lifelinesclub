@@ -23,14 +23,14 @@ void main() {
       locale: const Locale('ar', 'SA'),
     );
 
-    expect(find.text('صاحب مغسلة'), findsOneWidget);
+    expect(find.text('صاحب مركز خدمة'), findsOneWidget);
     expect(find.text('عميل — أرغب في غسيل سيارتي'), findsOneWidget);
     // No type picked yet → generic name label
     expect(find.text('الاسم'), findsOneWidget);
 
-    await tester.tap(find.text('صاحب مغسلة'));
+    await tester.tap(find.text('صاحب مركز خدمة'));
     await tester.pump();
-    expect(find.text('اسم المغسلة أو المنشأة'), findsOneWidget);
+    expect(find.text('اسم المركز أو المنشأة'), findsOneWidget);
 
     await tester.tap(find.text('عميل — أرغب في غسيل سيارتي'));
     await tester.pump();

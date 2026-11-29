@@ -661,7 +661,8 @@
       "full": "Full",
       "polish": "Polish",
       "other": "Other"
-    }
+    },
+    "partnerPortal": "Open the partner portal"
   },
   "customer": {
     "km": "km",
@@ -1713,7 +1714,8 @@
     "todayDeals": "Deals you can't miss",
     "youSave": "Save {amount} SAR",
     "increase": "Increase",
-    "decrease": "Decrease"
+    "decrease": "Decrease",
+    "centerReply": "Center reply"
   },
   "washProductOrders": {
     "title": "Product orders",

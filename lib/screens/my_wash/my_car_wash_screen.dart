@@ -3,6 +3,7 @@ import 'wash_tax_screen.dart';
 import 'wash_invoices_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/route_names.dart';
 import '../../models/car_wash_models.dart';
@@ -327,6 +328,24 @@ class _MyCarWashScreenState extends State<MyCarWashScreen> {
           ),
           icon: const Icon(Icons.local_shipping_outlined, color: WashUi.neon),
           label: Text('washProductOrders.title'.tr()),
+        ),
+        const SizedBox(height: 10),
+        // بوابة الشركاء على الويب (من الكمبيوتر: الطلبات، الكاشير، التقارير، الفريق)
+        FilledButton.icon(
+          onPressed: () => launchUrl(
+            Uri.parse('https://partners.lifelinesclub.com'),
+            mode: LaunchMode.externalApplication,
+          ),
+          style: FilledButton.styleFrom(
+            backgroundColor: WashUi.neon,
+            foregroundColor: const Color(0xFF111614),
+            minimumSize: const Size.fromHeight(48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          icon: const Icon(Icons.open_in_new_rounded),
+          label: Text('carWash.partnerPortal'.tr()),
         ),
         // عروض لعملائي: بتظهر بس لو الإدارة فعّلتها للمغسلة دي
         FutureBuilder<OffersAccess>(

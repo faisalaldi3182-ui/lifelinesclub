@@ -94,6 +94,26 @@ class _ClubRatingsListState extends State<ClubRatingsList> {
                     const SizedBox(height: 8),
                     Text('${r['comment']}', style: ClubText.body.copyWith(fontWeight: FontWeight.w500, height: 1.6)),
                   ],
+                  if ('${r['reply'] ?? ''}'.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Club.surfaceAlt,
+                        borderRadius: BorderRadius.circular(14),
+                        border: BorderDirectional(start: BorderSide(color: Club.lime, width: 3)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('club.centerReply'.tr(), style: ClubText.small.copyWith(fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 4),
+                          Text('${r['reply']}', style: ClubText.body.copyWith(fontWeight: FontWeight.w500, height: 1.5)),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

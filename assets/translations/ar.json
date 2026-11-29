@@ -661,7 +661,8 @@
       "full": "شامل",
       "polish": "تلميع",
       "other": "أخرى"
-    }
+    },
+    "partnerPortal": "افتح بوابة الشركاء على الكمبيوتر"
   },
   "customer": {
     "km": "كم",
@@ -1713,7 +1714,8 @@
     "todayDeals": "عروض ما تتفوّت",
     "youSave": "توفّر {amount} ر.س",
     "increase": "زيادة",
-    "decrease": "تقليل"
+    "decrease": "تقليل",
+    "centerReply": "رد المركز"
   },
   "washProductOrders": {
     "title": "طلبات المنتجات",

@@ -233,6 +233,8 @@ class _ClubItemScreenState extends State<ClubItemScreen> {
                     style: ClubText.small.copyWith(color: Club.faint, decoration: TextDecoration.lineThrough),
                   ),
                 ClubPrice(formatPrice(total), style: ClubText.h1.copyWith(fontSize: 20)),
+                if (p.stockLeft case final n?)
+                  Text('club.stockLeft'.tr(namedArgs: {'n': '$n'}), style: ClubText.small.copyWith(color: Club.warnText)),
               ],
             ),
           const SizedBox(width: 10),
@@ -243,7 +245,7 @@ class _ClubItemScreenState extends State<ClubItemScreen> {
               width: 56,
               height: 56,
               child: OutlinedButton(
-                onPressed: price == null || !center.wash.isOpen ? null : () => _addToCart(checkout: false),
+                onPressed: price == null || p.soldOut || !center.wash.isOpen ? null : () => _addToCart(checkout: false),
                 style: OutlinedButton.styleFrom(
                   padding: EdgeInsets.zero,
                   shape: const CircleBorder(),
@@ -257,8 +259,12 @@ class _ClubItemScreenState extends State<ClubItemScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: ClubPrimaryButton(
-              label: p.isPackage ? 'club.buyPackage'.tr() : 'club.buyProduct'.tr(),
-              onPressed: price == null || !center.wash.isOpen ? null : () => _addToCart(checkout: true),
+              label: p.soldOut
+                  ? 'club.soldOut'.tr()
+                  : p.isPackage
+                  ? 'club.buyPackage'.tr()
+                  : 'club.buyProduct'.tr(),
+              onPressed: price == null || p.soldOut || !center.wash.isOpen ? null : () => _addToCart(checkout: true),
             ),
           ),
         ],

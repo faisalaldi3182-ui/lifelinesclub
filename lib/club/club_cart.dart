@@ -317,9 +317,11 @@ class ProductOrder {
     return list is List && list.isNotEmpty ? '${list.first}' : null;
   }
 
-  /// 0 = اتبعت، 1 = المركز تواصل، 2 = اتسلّم
+  bool get cancelled => status == 'cancelled';
+
+  /// 0 = اتبعت، 1 = المركز تواصل، 2 = اتسلّم (أو اتلغى)
   int get step => switch (status) {
-    'completed' => 2,
+    'completed' || 'cancelled' => 2,
     'contacted' => 1,
     _ => 0,
   };

@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/car_wash_models.dart';
 import '../services/wash_discovery_service.dart';
+import 'club_booking.dart';
 import 'club_checkout.dart';
 import 'club_data.dart';
 import 'club_items.dart';
@@ -171,8 +172,26 @@ class _ClubCenterScreenState extends State<ClubCenterScreen> {
                   children: [
                     Text(b.name, style: ClubText.bodyBold),
                     if (b.address.isNotEmpty) Text(b.address, style: ClubText.small),
+                    if (b.openNow case final open?)
+                      Text(
+                        open ? 'club.openNow'.tr() : 'club.closedNow'.tr(),
+                        style: ClubText.small.copyWith(
+                          color: open ? Club.okText : Club.danger,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     if (b.workingHours.isNotEmpty) Text(b.workingHours, style: ClubText.small),
                     if (w.distanceTo(b) case final km?) Text(clubDistance(km), style: ClubText.small),
+                    if (w.wash.bookingEnabled && w.wash.isOpen && b.hasHours)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: ClubOutlineButton(
+                          height: 40,
+                          icon: Icons.event_outlined,
+                          label: 'club.bookButton'.tr(),
+                          onPressed: () => clubPush(context, '/club/booking', ClubBookingScreen(wash: w, branch: b)),
+                        ),
+                      ),
                   ],
                 ),
               ),

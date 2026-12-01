@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/api/api_client.dart' show apiDate;
 import '../core/contact_info.dart';
 import '../screens/customer/my_invoices_screen.dart';
 import '../services/wash_discovery_service.dart';
@@ -124,6 +125,7 @@ class _ClubOrdersState extends State<ClubOrders> {
 }
 
 (String, Color, Color) _statusLook(ProductOrder o) => switch (o.step) {
+  2 when o.cancelled => ('club.orderCancelled'.tr(), Club.dangerBg, Club.danger),
   2 => ('club.orderCompleted'.tr(), Club.okBg, Club.okText),
   1 => ('club.orderContacted'.tr(), Club.surfaceAlt, Club.text),
   _ => ('club.orderWaiting'.tr(), Club.warnBg, Club.warnText),
@@ -191,7 +193,7 @@ class _OrderTile extends StatelessWidget {
                   child: Container(
                     height: 5,
                     decoration: BoxDecoration(
-                      color: i <= order.step ? Club.okDot : Club.line,
+                      color: order.cancelled ? Club.danger : (i <= order.step ? Club.okDot : Club.line),
                       borderRadius: BorderRadius.circular(99),
                     ),
                   ),
@@ -232,6 +234,9 @@ class ClubOrderScreen extends StatelessWidget {
     };
     final steps = [
       ('club.stepSent'.tr(), time(order.paidAt) ?? '', order.step >= 0),
+      if (order.cancelled)
+        ('club.orderCancelled'.tr(), time(apiDate(order.raw['refunded_at'])) ?? '', true)
+      else ...[
       (
         'club.stepContacted'.tr(),
         order.step >= 1 ? [?time(order.contactedAt), ?how].join(' • ') : 'club.stepContactedHint'.tr(),
@@ -242,14 +247,17 @@ class ClubOrderScreen extends StatelessWidget {
         order.step >= 2 ? time(order.completedAt) ?? '' : 'club.stepCompletedHint'.tr(),
         order.step >= 2,
       ),
+      ],
     ];
     final phone = order.washPhone;
     final title = switch (order.step) {
+      2 when order.cancelled => 'club.orderCancelled'.tr(),
       2 => 'club.orderCompletedTitle'.tr(),
       1 => 'club.orderContactedTitle'.tr(),
       _ => 'club.orderWaitingTitle'.tr(),
     };
     final subtitle = switch (order.step) {
+      2 when order.cancelled => 'club.orderCancelledBody'.tr(),
       2 => 'club.orderCompletedBody'.tr(),
       1 => 'club.orderContactedBody'.tr(namedArgs: {'center': order.washName}),
       _ => 'club.orderWaitingBody'.tr(namedArgs: {'center': order.washName}),

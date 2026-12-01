@@ -12,6 +12,7 @@ import '../v2/app_v2.dart';
 import '../v2/v2_favorites.dart';
 import '../widgets/guest_gate.dart';
 import 'club_checkout.dart';
+import 'club_booking.dart';
 import 'club_data.dart';
 import 'club_items.dart';
 import 'club_theme.dart';
@@ -55,6 +56,12 @@ class ClubProfile extends StatelessWidget {
         Icons.favorite_border_rounded,
         'club.favorites'.tr(),
         () => _open(context, '/club/favorites', const ClubFavoritesScreen()),
+        null,
+      ),
+      (
+        Icons.event_outlined,
+        'club.appointments'.tr(),
+        () => _open(context, '/club/appointments', const ClubAppointmentsScreen()),
         null,
       ),
       (

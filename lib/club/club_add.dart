@@ -24,6 +24,10 @@ Future<bool> clubAddToCart(
   final data = ClubScope.read(context);
   final chosen = price ?? clubPriceFor(p, data.primarySize);
   if (chosen == null) return false;
+  if (p.soldOut) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('club.soldOut'.tr())));
+    return false;
+  }
   if (!ensureSignedIn(context, messageKey: 'guest.buyPackageMessage')) return false;
 
   // سيارة العميل لو حجمها نفس الحجم المختار (تفاصيلها بتظهر للمركز)
@@ -66,7 +70,7 @@ Future<bool> clubAddToCart(
 /// العنصر يتضاف على طول من الكارت؟ (حجم واحد، أو حجم سيارة العميل موجود).
 bool clubCanQuickAdd(PackageListing listing, VehicleSize? size) {
   final p = listing.package;
-  if (!listing.wash.wash.isOpen || p.prices.isEmpty) return false;
+  if (!listing.wash.wash.isOpen || p.soldOut || p.prices.isEmpty) return false;
   if (p.prices.length == 1) return true;
   return size != null && p.prices.any((x) => x.size == size);
 }

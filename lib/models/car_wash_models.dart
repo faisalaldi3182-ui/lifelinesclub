@@ -91,7 +91,11 @@ class CarWashProfile {
     this.requestedCategories = const [],
     this.ratingAvg,
     this.ratingCount = 0,
+    this.bookingEnabled = false,
   });
+
+  /// المركز فاتح الحجز من التطبيق.
+  final bool bookingEnabled;
 
   /// متوسط تقييم العملاء (`null` لو ما فيه تقييمات).
   final double? ratingAvg;
@@ -131,6 +135,7 @@ class CarWashProfile {
       serviceCategories: _strings(d['service_categories'], const ['wash']),
       requestedCategories: _strings(d['requested_categories'], const []),
       ratingAvg: double.tryParse('${d['rating_avg'] ?? ''}'),
+      bookingEnabled: d['booking_enabled'] == true,
       ratingCount: d['rating_count'] is num ? (d['rating_count'] as num).toInt() : 0,
     );
   }
@@ -154,7 +159,15 @@ class WashBranch {
     required this.phone,
     required this.workingHours,
     required this.isActive,
+    this.openNow,
+    this.hasHours = false,
   });
+
+  /// مفتوح الحين حسب مواعيده (`null` = المواعيد مش محددة).
+  final bool? openNow;
+
+  /// مواعيد العمل محددة (لازمة للحجز).
+  final bool hasHours;
 
   final String id;
   final String washId;
@@ -179,6 +192,8 @@ class WashBranch {
       longitude: _num(d['longitude']) ?? 0,
       phone: _str(d['phone']),
       workingHours: _str(d['working_hours']),
+      openNow: d['open_now'] is bool ? d['open_now'] as bool : null,
+      hasHours: d['hours'] is Map,
       isActive: d['is_active'] != false,
     );
   }
@@ -230,6 +245,8 @@ class WashPackage {
     this.startsAt,
     this.endsAt,
     this.includes = const [],
+    this.soldOut = false,
+    this.stockLeft,
     required this.id,
     required this.washId,
     required this.nameAr,
@@ -269,6 +286,12 @@ class WashPackage {
 
   /// العرض بيشمل إيه (سطر لكل حاجة).
   final List<String> includes;
+
+  /// نفدت الكمية.
+  final bool soldOut;
+
+  /// باقي كمية قليلة (`null` = متوفر أو من غير حد).
+  final int? stockLeft;
 
   bool get isPackage => kind == ItemKind.package;
 
@@ -365,6 +388,8 @@ class WashPackage {
       startsAt: date(d['starts_at']),
       endsAt: date(d['ends_at']),
       includes: _strings(d['includes'], const []),
+      soldOut: d['sold_out'] == true,
+      stockLeft: _num(d['stock_left'])?.toInt(),
       id: doc.id,
       washId: _str(d['wash_id']),
       nameAr: _str(d['name_ar']),

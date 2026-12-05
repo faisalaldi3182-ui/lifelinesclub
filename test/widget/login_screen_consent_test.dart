@@ -31,7 +31,7 @@ void main() {
       expect(find.byType(StaticInfoScreen), findsOneWidget);
       // The updated policy describes in-app deletion, not "contact us".
       expect(
-        find.textContaining('My Account → Delete account'),
+        find.textContaining('Profile → Settings → Delete account'),
         findsOneWidget,
       );
     },

@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:shared_preferences/shared_preferences.dart'; // إضافة
 import 'package:firebase_auth/firebase_auth.dart'; // إضافة
 import '../services/account_service.dart';
+import '../core/app_update.dart';
 import '../core/guest_session.dart';
 import 'auth_wrapper.dart';
 
@@ -68,14 +69,31 @@ class _SplashScreenState extends State<SplashScreen>
     // 2. زائر سابق ("تصفح كزائر" محفوظ): AuthWrapper يفتح له الرئيسية مباشرة
     await GuestSession.restore();
 
-    // 3. الانتظار ثم الانتقال للموجه
-    _navigationTimer = Timer(const Duration(milliseconds: 3500), () {
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(settings: const RouteSettings(name: '/auth'), builder: (context) => const AuthWrapper()),
-        );
-      }
+    // 3. فحص النسخة (بالتوازي مع الانتظار): أقدم من المسموح ← شاشة التحديث
+    final started = DateTime.now();
+    final (need, config) = await AppUpdate.check();
+    if (!mounted) return;
+    if (need == UpdateNeed.forced) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          settings: const RouteSettings(name: '/update'),
+          builder: (_) => ForceUpdateScreen(config: config),
+        ),
+      );
+      return;
+    }
+
+    // 4. الانتظار ثم الانتقال للموجه
+    final wait = const Duration(milliseconds: 3500) - DateTime.now().difference(started);
+    _navigationTimer = Timer(wait.isNegative ? Duration.zero : wait, () async {
+      if (!mounted) return;
+      if (need == UpdateNeed.optional) await AppUpdate.showOptional(context, config);
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(settings: const RouteSettings(name: '/auth'), builder: (context) => const AuthWrapper()),
+      );
     });
   }
 

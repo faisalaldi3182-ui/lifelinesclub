@@ -32,23 +32,23 @@ void main() {
       // الترتيب: لغة التطبيق → المعلومات والسياسات → شروط الاستخدام → تسجيل الخروج
       double topOf(String text) => tester.getTopLeft(find.text(text)).dy;
       expect(topOf('App Language'), lessThan(topOf('Information & Policies')));
-      expect(topOf('Information & Policies'), lessThan(topOf('Terms of Use')));
-      expect(topOf('Terms of Use'), lessThan(topOf('Log Out')));
+      expect(topOf('Information & Policies'), lessThan(topOf('Terms and Conditions')));
+      expect(topOf('Terms and Conditions'), lessThan(topOf('Log Out')));
 
       // صفحة شروط الاستخدام تفتح بالمفاتيح الجديدة termsTitle / termsContent
-      await tester.ensureVisible(find.text('Terms of Use'));
+      await tester.ensureVisible(find.text('Terms and Conditions'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Terms of Use'));
+      await tester.tap(find.text('Terms and Conditions'));
       await tester.pumpAndSettle();
       expect(find.byType(StaticInfoScreen), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(AppBar),
-          matching: find.text('Terms of Use'),
+          matching: find.text('Terms and Conditions'),
         ),
         findsOneWidget,
       );
-      expect(find.textContaining('By using the Lifelines app'), findsOneWidget);
+      expect(find.textContaining('By using the Lifelines Club app'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
 

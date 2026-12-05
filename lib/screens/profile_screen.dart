@@ -575,6 +575,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 'staticInfo.termsContent',
               ),
             ),
+            _buildProfileOption(
+              Icons.currency_exchange_rounded,
+              'staticInfo.refundTitle'.tr(),
+              '',
+              () => _openInfoPage(
+                'staticInfo.refundTitle',
+                'staticInfo.refundContent',
+              ),
+            ),
 
             if (!widget.isGuest) ...[
               const SizedBox(height: 16),

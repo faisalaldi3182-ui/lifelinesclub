@@ -19,6 +19,44 @@ class _ClubRatingsListState extends State<ClubRatingsList> {
   late final Future<Map<String, dynamic>> _load =
       Api.get('/v1/catalog/centers/${Uri.encodeComponent(widget.washId)}/ratings');
 
+  /// اللي العميل بلّغ عنها في الجلسة دي (السيرفر كمان بيخفيها عنه بعد كده)
+  final Set<String> _reported = {};
+
+  Future<void> _report(String id) async {
+    final reason = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text('club.reportTitle'.tr(), style: ClubText.title),
+            ),
+            for (final r in const ['abusive', 'spam', 'false', 'other'])
+              ListTile(
+                title: Text('club.reportReason_$r'.tr()),
+                onTap: () => Navigator.pop(ctx, r),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (reason == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await Api.post('/v1/catalog/ratings/${Uri.encodeComponent(id)}/report', {'reason': reason});
+      if (!mounted) return;
+      setState(() => _reported.add(id));
+      messenger.showSnackBar(SnackBar(content: Text('club.reportThanks'.tr())));
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text('club.reportFailed'.tr())));
+    }
+  }
+
   @override
   Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
     future: _load,
@@ -55,7 +93,7 @@ class _ClubRatingsListState extends State<ClubRatingsList> {
             ),
           ),
           const SizedBox(height: 10),
-          for (final r in list) ...[
+          for (final r in list.where((r) => !_reported.contains('${r['id']}'))) ...[
             ClubCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -77,6 +115,29 @@ class _ClubRatingsListState extends State<ClubRatingsList> {
                       ),
                       if (apiDate(r['created_at']) case final d?)
                         Text(DateFormat.MMMd(lang).format(d), style: ClubText.small),
+                      SizedBox(
+                        width: 32,
+                        height: 28,
+                        child: PopupMenuButton<String>(
+                          padding: EdgeInsets.zero,
+                          iconSize: 18,
+                          tooltip: 'club.reportRating'.tr(),
+                          icon: Icon(Icons.more_vert_rounded, color: Club.muted),
+                          onSelected: (_) => _report('${r['id']}'),
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'report',
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.flag_outlined, size: 18),
+                                  const SizedBox(width: 8),
+                                  Text('club.reportRating'.tr()),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                   if ((r['tags'] as List?)?.isNotEmpty ?? false) ...[

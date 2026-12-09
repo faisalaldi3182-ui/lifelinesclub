@@ -1742,7 +1742,15 @@
     "soldOut": "نفدت الكمية",
     "stockLeft": "باقي {n} بس",
     "orderCancelled": "ملغي",
-    "orderCancelledBody": "انلغى الطلب، والمبلغ راجع لك على نفس طريقة الدفع."
+    "orderCancelledBody": "انلغى الطلب، والمبلغ راجع لك على نفس طريقة الدفع.",
+    "reportRating": "الإبلاغ عن التقييم",
+    "reportTitle": "وش المشكلة في هالتقييم؟",
+    "reportReason_abusive": "كلام مسيء أو غير لائق",
+    "reportReason_spam": "إعلان أو سبام",
+    "reportReason_false": "معلومات غير صحيحة",
+    "reportReason_other": "سبب ثاني",
+    "reportThanks": "شكراً، وصلنا بلاغك وبنراجعه. التقييم ما راح يظهر لك.",
+    "reportFailed": "ما قدرنا نرسل البلاغ، جرّب مرة ثانية."
   },
   "washProductOrders": {
     "title": "طلبات المنتجات",

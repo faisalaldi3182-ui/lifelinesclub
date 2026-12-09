@@ -1742,7 +1742,15 @@
     "soldOut": "Sold out",
     "stockLeft": "Only {n} left",
     "orderCancelled": "Cancelled",
-    "orderCancelledBody": "The order was cancelled and the amount is being refunded to the same payment method."
+    "orderCancelledBody": "The order was cancelled and the amount is being refunded to the same payment method.",
+    "reportRating": "Report review",
+    "reportTitle": "What's wrong with this review?",
+    "reportReason_abusive": "Abusive or inappropriate",
+    "reportReason_spam": "Ad or spam",
+    "reportReason_false": "False information",
+    "reportReason_other": "Something else",
+    "reportThanks": "Thanks, we got your report and will review it. You won't see this review again.",
+    "reportFailed": "Couldn't send the report, please try again."
   },
   "washProductOrders": {
     "title": "Product orders",

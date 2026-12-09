@@ -32,20 +32,20 @@
     
     <!-- صلاحيات الكاميرا -->
     <key>NSCameraUsageDescription</key>
-    <string>نحتاج إلى صلاحية الكاميرا لمسح أكواد الخصم وقراءتها.</string>
+    <string>يستخدم التطبيق الكاميرا لمسح رمز QR لبطاقة الغسيل عند تسجيل الغسلة في المغسلة، ولالتقاط صور لشعار المغسلة أو صورة ملفك الشخصي إذا اخترت ذلك.</string>
     <key>NSPhotoLibraryUsageDescription</key>
-    <string>نحتاج للوصول إلى الصور لإرفاق شعار منشأتك ومستنداتها التجارية.</string>
+    <string>يستخدم التطبيق مكتبة الصور لاختيار صورة ملفك الشخصي، أو شعار وصور مغسلتك وباقاتها، أو مستنداتها التجارية.</string>
 
     <!-- صلاحية الموقع: أثناء الاستخدام فقط — شاشة الموزعين (agents_screen)
          وتحديد موقع المنشأة في بياناتها (edit_business_profile_screen) -->
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>نستخدم موقعك لعرض أقرب موزعي منتجاتنا إليك، ولتحديد موقع منشأتك عند تعبئة بياناتها.</string>
+    <string>يستخدم التطبيق موقعك أثناء الاستخدام فقط لعرض أقرب المغاسل ومراكز الخدمة إليك، ولتحديد موقع مغسلتك على الخريطة عند تعبئة بياناتها.</string>
     <!-- مطلوبان لأن مكتبة geolocator تتضمن واجهة الموقع الدائم برمجياً (تحذير
          أبل 90683)، رغم أن التطبيق لا يطلب إلا صلاحية "أثناء الاستخدام". -->
     <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-    <string>نستخدم موقعك لعرض أقرب موزعي منتجاتنا إليك، ولتحديد موقع منشأتك عند تعبئة بياناتها.</string>
+    <string>يستخدم التطبيق موقعك أثناء الاستخدام فقط لعرض أقرب المغاسل ومراكز الخدمة إليك، ولتحديد موقع مغسلتك على الخريطة عند تعبئة بياناتها.</string>
     <key>NSLocationAlwaysUsageDescription</key>
-    <string>نستخدم موقعك لعرض أقرب موزعي منتجاتنا إليك، ولتحديد موقع منشأتك عند تعبئة بياناتها.</string>
+    <string>يستخدم التطبيق موقعك أثناء الاستخدام فقط لعرض أقرب المغاسل ومراكز الخدمة إليك، ولتحديد موقع مغسلتك على الخريطة عند تعبئة بياناتها.</string>
 
     <!-- روابط العودة الخاصة بـ Firebase للتحقق من رقم الهاتف:
          1) REVERSED_CLIENT_ID من GoogleService-Info.plist
@@ -99,8 +99,6 @@
     <key>UISupportedInterfaceOrientations</key>
     <array>
         <string>UIInterfaceOrientationPortrait</string>
-        <string>UIInterfaceOrientationLandscapeLeft</string>
-        <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
     <key>UISupportedInterfaceOrientations~ipad</key>
     <array>

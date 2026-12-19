@@ -12,9 +12,12 @@ import 'club_theme.dart';
 /// "الرئيسية بتاعة العملاء"). صورة بس، أو صورة + عنوان ووصف وخصم.
 /// بتقلب لوحدها كل 5 ثواني، وما تظهرش خالص لو ما فيه بنرات.
 class ClubBannerCarousel extends StatefulWidget {
-  const ClubBannerCarousel({super.key, this.placement = BannerPlacement.customerHome, this.stream});
+  const ClubBannerCarousel({super.key, this.placement = BannerPlacement.customerHome, this.stream, this.fallback});
 
   final String placement;
+
+  /// يظهر لو ما فيه بنرات مفعّلة.
+  final Widget? fallback;
 
   /// للاختبارات بس.
   final Stream<List<ApiDoc>>? stream;
@@ -57,7 +60,7 @@ class _ClubBannerCarouselState extends State<ClubBannerCarousel> {
           if (d.data()?['is_active'] == true)
             if (BannerModel.fromFirestore(d.id, d.data()!) case final b when b.showsIn(widget.placement)) b,
       ];
-      if (banners.isEmpty) return const SizedBox.shrink();
+      if (banners.isEmpty) return widget.fallback ?? const SizedBox.shrink();
       if (banners.length != _count) {
         _count = banners.length;
         if (_index >= _count) _index = 0;
@@ -66,7 +69,7 @@ class _ClubBannerCarouselState extends State<ClubBannerCarousel> {
       return Column(
         children: [
           SizedBox(
-            height: 168,
+            height: 190,
             child: PageView.builder(
               controller: _page,
               itemCount: banners.length,

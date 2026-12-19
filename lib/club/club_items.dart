@@ -37,6 +37,21 @@ String? clubOriginal(WashPackage p, SizePrice? price) {
   return formatPrice(o);
 }
 
+/// صورة جاهزة لنوع الخدمة لو المركز ما رفع صورة. null = ما عندنا صورة مناسبة.
+String? clubStockPhoto(WashPackage p) {
+  final name = '${p.nameAr} ${p.nameEn}'.toLowerCase();
+  bool has(List<String> words) => words.any(name.contains);
+  final photo = switch (p.serviceCategory) {
+    'oil' || 'oils' => 'oil',
+    'ppf' || 'protection' || 'polish' => 'polish',
+    'wash' when has(['تلميع', 'بوليش', 'polish']) => 'polish',
+    'wash' when has(['داخلي', 'مقاعد', 'interior', 'seat']) && !has(['خارجي', 'exterior']) => 'interior',
+    'wash' => 'foam',
+    _ => null,
+  };
+  return photo == null ? null : 'assets/images/club/$photo.jpg';
+}
+
 String clubDistance(double? km) => km == null
     ? ''
     : formatDistance(km, kmUnit: 'club.km'.tr(), mUnit: 'club.m'.tr());
@@ -206,10 +221,13 @@ class _ClubProductCardState extends State<ClubProductCard> {
     final original = p.originalPrice;
     final saving = price != null && original != null && original > price.price ? original - price.price : null;
     final image = p.imageUrls.firstOrNull ?? '';
-    final placeholder = ColoredBox(
-      color: tone.bg,
-      child: Center(child: Icon(tone.icon, color: tone.fg, size: 44)),
-    );
+    final stock = clubStockPhoto(p);
+    final placeholder = stock != null
+        ? Image.asset(stock, fit: BoxFit.cover)
+        : ColoredBox(
+            color: tone.bg,
+            child: Center(child: Icon(tone.icon, color: tone.fg, size: 44)),
+          );
     final meta = [
       if (w.wash.ratingAvg case final r?) '★ ${r.toStringAsFixed(1)}',
       if (w.distanceKm != null) clubDistance(w.distanceKm),
@@ -350,7 +368,14 @@ class _ClubProductCardState extends State<ClubProductCard> {
                         ),
                       if (meta.isNotEmpty) ...[
                         if (widget.showCenter) const SizedBox(width: 6),
-                        Text(meta, style: ClubText.small.copyWith(fontSize: 11, height: 1.3)),
+                        // خط الجهاز الكبير: نصغّر السطر بدل ما يطلع برّه الكارت
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 96),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(meta, style: ClubText.small.copyWith(fontSize: 11, height: 1.3)),
+                          ),
+                        ),
                       ],
                     ],
                   ),

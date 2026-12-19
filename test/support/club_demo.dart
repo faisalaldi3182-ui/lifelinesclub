@@ -26,7 +26,7 @@ Future<void> loadClubFonts() async {
 }
 
 /// المراكز التجريبية (من v2_demo_data.json) بفرع واحد لكل مركز.
-Future<ClubData> clubDemoData() async {
+Future<ClubData> clubDemoData({bool banner = true}) async {
   final raw = jsonDecode(File('test/widget/v2_demo_data.json').readAsStringSync()) as Map<String, dynamic>;
   final db = FakeFirebaseFirestore();
   for (final c in raw['cats'] as List) {
@@ -38,7 +38,7 @@ Future<ClubData> clubDemoData() async {
   }
   final categories = await ServiceCategoryService().load();
   await db.doc('banners/b1').set({
-    'is_active': true,
+    'is_active': banner,
     'placement': 'customer_home',
     'title_ar': 'خصم 20% على تغيير الزيت',
     'subtitle_ar': 'في كل مراكز لايف لاينز حتى نهاية الشهر',

@@ -87,10 +87,13 @@ class _ClubItemScreenState extends State<ClubItemScreen> {
       ...others.where((l) => l.package.serviceCategory == p.serviceCategory),
       ...others.where((l) => l.package.serviceCategory != p.serviceCategory),
     ].take(10).toList();
-    final placeholder = ColoredBox(
-      color: Club.inkSoft,
-      child: Icon(tone.icon, color: Club.lime, size: 60),
-    );
+    final stock = clubStockPhoto(p);
+    final placeholder = stock != null
+        ? Image.asset(stock, fit: BoxFit.cover)
+        : ColoredBox(
+            color: Club.inkSoft,
+            child: Icon(tone.icon, color: Club.lime, size: 60),
+          );
     return ClubInkScaffold(
       sheetPadding: const EdgeInsets.only(top: 24),
       top: Column(

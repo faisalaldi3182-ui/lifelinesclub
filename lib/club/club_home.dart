@@ -3,7 +3,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../models/car_wash_models.dart';
-import '../models/service_category.dart';
 import '../models/wash_card.dart';
 import '../screens/customer/marketplace_widgets.dart' show discountPercent;
 import '../screens/customer/vehicles.dart';
@@ -16,11 +15,13 @@ import 'club_banners.dart';
 import 'club_card.dart';
 import 'club_checkout.dart';
 import 'club_data.dart';
+import 'club_home_parts.dart';
 import 'club_items.dart';
 import 'club_theme.dart';
 import 'club_widgets.dart';
 
-/// الرئيسية: تحية + بحث + سيارتي، الباقة الشغّالة، الفئات، عرض، قريب منك.
+/// الرئيسية: تحية + بحث + سيارتي، الباقة الشغّالة، البانر، الفئات (فلتر)،
+/// العرض، الخدمات، المنتجات، والمراكز القريبة.
 class ClubHome extends StatefulWidget {
   const ClubHome({super.key, required this.userName, required this.onOpenPackages});
 
@@ -33,6 +34,9 @@ class ClubHome extends StatefulWidget {
 
 class _ClubHomeState extends State<ClubHome> {
   Stream<int>? _unread;
+
+  /// الفئة المختارة من الشريط (null = الكل).
+  String? _category;
 
   @override
   void initState() {
@@ -78,37 +82,47 @@ class _ClubHomeState extends State<ClubHome> {
     final greeting = now.hour < 12 ? 'club.morning'.tr() : 'club.evening'.tr();
 
     // كل الفئات المفعّلة من اللوحة، حتى اللي لسه ما فيها خدمات
-    final tiles = data.categories;
-    final listings = data.allListings;
+    final category = data.categories.where((c) => c.id == _category).firstOrNull;
+    final all = data.allListings;
+    final listings = category == null
+        ? all
+        : [
+            for (final l in all)
+              if (l.package.serviceCategory == category.id) l,
+          ];
+    bool available(PackageListing l) => l.wash.wash.isOpen && !l.package.soldOut;
+    // البانر: أرخص باقة غسيل متاحة، وإلا أي باقة
+    final packages = all.where((l) => l.package.isPackage && available(l) && l.package.minPrice != null).toList()
+      ..sort((a, b) {
+        final wash = (a.package.serviceCategory == 'wash' ? 0 : 1) - (b.package.serviceCategory == 'wash' ? 0 : 1);
+        return wash != 0 ? wash : a.package.minPrice!.compareTo(b.package.minPrice!);
+      });
+    final hero = packages.firstOrNull;
     final offer = ([
       for (final l in listings)
-        if (discountPercent(l.package) != null) l,
+        if (discountPercent(l.package) != null && available(l)) l,
     ]..sort((a, b) => discountPercent(b.package)!.compareTo(discountPercent(a.package)!)))
         .firstOrNull;
+    // المتاح أول، والمراكز أصلاً مرتبة بالأقرب
+    final services = [
+      ...listings.where((l) => l.package.kind != ItemKind.product && available(l)),
+      ...listings.where((l) => l.package.kind != ItemKind.product && !available(l)),
+    ].take(12).toList();
+    final products = clubNearbyProducts(listings).where((l) => l.package.kind == ItemKind.product).take(12).toList();
+    final centers = [
+      for (final w in data.catalog.washes)
+        if (category == null || w.items.any((p) => p.serviceCategory == category.id)) w,
+    ];
     final active = [
       for (final c in data.activeCards(now))
         if (!c.isVoucher) c,
     ];
     final car = data.primaryVehicle;
-    // منتجات المراكز القريبة (الأقرب ثم اللي عليه خصم)
-    final allProducts = clubNearbyProducts(listings);
-    final products = allProducts.take(12).toList();
-    // عروض: المخفّض، الأكبر خصماً أول
-    final deals = [
-      for (final l in allProducts)
-        if (discountPercent(l.package) != null) l,
-    ]..sort((a, b) => discountPercent(b.package)!.compareTo(discountPercent(a.package)!));
-    // صف لكل قسم فيه منتجات كفاية (زيوت، كفرات، ...)
-    final categoryRails = [
-      for (final c in tiles)
-        if (allProducts.where((l) => l.package.serviceCategory == c.id).toList() case final items when items.length >= 3)
-          (category: c, items: items.take(12).toList()),
-    ].take(3).toList();
     Widget g(Widget w) => Padding(padding: const EdgeInsets.symmetric(horizontal: Club.gutter), child: w);
-    void openProducts({String? category, bool deals = false}) => clubPush(
-      context,
-      '/club/products',
-      ClubProductsScreen(initialCategory: category, dealsOnly: deals),
+    final chips = ClubCategoryChips(
+      categories: data.categories,
+      selected: category?.id,
+      onSelected: (id) => setState(() => _category = id),
     );
 
     return RefreshIndicator(
@@ -198,49 +212,49 @@ class _ClubHomeState extends State<ClubHome> {
                     onAction: data.load,
                   ))
                 else if (data.catalog.washes.isEmpty) ...[
-                  g(Text('club.whatDoesYourCarNeed'.tr(), style: ClubText.section)),
-                  const SizedBox(height: 12),
-                  g(_CategoryGrid(categories: tiles, lang: lang)),
+                  chips,
                   g(ClubEmpty(
                     icon: Icons.location_searching_rounded,
                     title: 'club.noCentersTitle'.tr(),
                     body: 'club.noCentersBody'.tr(),
                   )),
                 ] else ...[
-                  g(const ClubBannerCarousel()),
-                  const SizedBox(height: 18),
-                  g(Text('club.whatDoesYourCarNeed'.tr(), style: ClubText.section)),
-                  const SizedBox(height: 12),
-                  g(_CategoryGrid(categories: tiles, lang: lang)),
-                  if (deals.length >= 2) ...[
-                    const SizedBox(height: 22),
-                    _ProductRail(
-                      title: 'club.todayDeals'.tr(),
-                      icon: Icons.local_fire_department_rounded,
-                      items: deals.take(12).toList(),
-                      onSeeAll: () => openProducts(deals: true),
+                  g(ClubBannerCarousel(fallback: hero == null ? null : ClubHero(listing: hero))),
+                  const SizedBox(height: 14),
+                  chips,
+                  if (offer != null) ...[
+                    const SizedBox(height: 14),
+                    g(ClubOfferStrip(listing: offer)),
+                  ],
+                  if (category != null && listings.isEmpty)
+                    g(ClubEmpty(
+                      icon: Icons.search_off_rounded,
+                      title: 'club.noServicesYet'.tr(),
+                      body: 'club.noServicesBody'.tr(namedArgs: {'category': category.name(lang)}),
+                    )),
+                  if (services.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    ClubHomeRail(
+                      title: 'club.servicesNearYou'.tr(),
+                      items: services,
+                      onSeeAll: category == null
+                          ? null
+                          : () => clubPush(context, '/club/category', ClubCategoryScreen(category: category)),
                     ),
                   ],
                   if (products.isNotEmpty) ...[
-                    const SizedBox(height: 22),
-                    _ProductRail(
+                    const SizedBox(height: 20),
+                    ClubHomeRail(
                       title: 'club.productsNearYou'.tr(),
                       items: products,
-                      onSeeAll: openProducts,
+                      onSeeAll: () => clubPush(
+                        context,
+                        '/club/products',
+                        ClubProductsScreen(initialCategory: category?.id),
+                      ),
                     ),
                   ],
-                  if (offer != null) ...[
-                    const SizedBox(height: 22),
-                    g(_OfferBanner(listing: offer, lang: lang)),
-                  ],
-                  for (final rail in categoryRails) ...[
-                    const SizedBox(height: 22),
-                    _ProductRail(
-                      title: rail.category.name(lang),
-                      items: rail.items,
-                      onSeeAll: () => openProducts(category: rail.category.id),
-                    ),
-                  ],
+                  if (centers.isNotEmpty) ...[
                   const SizedBox(height: 22),
                   g(ClubSectionTitle(
                     'club.nearYou'.tr(),
@@ -248,9 +262,10 @@ class _ClubHomeState extends State<ClubHome> {
                     onAction: () => clubPush(context, '/club/map', const ClubMapScreen()),
                   )),
                   const SizedBox(height: 8),
-                  for (final w in data.catalog.washes.take(6)) ...[
+                  for (final w in centers.take(6)) ...[
                     g(ClubCenterRow(wash: w)),
                     const SizedBox(height: 10),
+                  ],
                   ],
                 ],
               ],
@@ -389,194 +404,6 @@ class _ActivePackage extends StatelessWidget {
           const SizedBox(width: 8),
           ClubPill('club.showCode'.tr(), background: Club.ink, color: Club.lime, height: 32),
         ],
-      ),
-    );
-  }
-}
-
-/// صف منتجات بيتسحب بعرض الشاشة كلها (زي المتاجر الكبيرة).
-class _ProductRail extends StatelessWidget {
-  const _ProductRail({required this.title, required this.items, required this.onSeeAll, this.icon});
-
-  final String title;
-  final IconData? icon;
-  final List<PackageListing> items;
-  final VoidCallback onSeeAll;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Club.gutter),
-        child: Row(
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 20, color: Club.danger),
-              const SizedBox(width: 4),
-            ],
-            Expanded(child: ClubSectionTitle(title, action: 'club.seeAll'.tr(), onAction: onSeeAll)),
-          ],
-        ),
-      ),
-      const SizedBox(height: 8),
-      SizedBox(
-        height: 270,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: Club.gutter),
-          itemCount: items.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 10),
-          itemBuilder: (context, i) => SizedBox(width: 152, child: ClubProductCard(listing: items[i])),
-        ),
-      ),
-    ],
-  );
-}
-
-class _CategoryGrid extends StatelessWidget {
-  const _CategoryGrid({required this.categories, required this.lang});
-
-  final List<ServiceCategory> categories;
-  final String lang;
-
-  @override
-  Widget build(BuildContext context) {
-    final data = ClubScope.of(context);
-    return GridView(
-      padding: EdgeInsets.zero,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        mainAxisExtent: 124,
-      ),
-      children: [
-        for (final c in categories)
-          Builder(
-            builder: (context) {
-              final tone = categoryTone(c.id);
-              final items = data.catalog.itemsIn(c.id);
-              final centers = items.map((l) => l.wash.wash.id).toSet().length;
-              final prices = items.map((l) => l.package.minPrice).whereType<double>();
-              final dark = tone.bg == Club.ink;
-              final sub = items.isEmpty
-                  ? 'club.noServicesYet'.tr()
-                  : c.id == 'wash' && prices.isNotEmpty
-                  ? 'club.fromPrice'.tr(namedArgs: {'price': formatPrice(prices.reduce((a, b) => a < b ? a : b))})
-                  : 'club.centersCount'.plural(centers);
-              return Material(
-                color: tone.bg,
-                borderRadius: BorderRadius.circular(20),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => clubPush(
-                    context,
-                    '/club/category',
-                    ClubCategoryScreen(category: c),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // الصورة اللي الإدارة حاطتها للفئة من اللوحة
-                        Expanded(
-                          child: AspectRatio(
-                            aspectRatio: 1,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: CategoryArt(icon: c.icon, imageUrl: c.imageUrl),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              c.name(lang),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: ClubText.bodyBold.copyWith(
-                                fontSize: 15,
-                                color: dark ? Colors.white : Club.text,
-                              ),
-                            ),
-                            Text(
-                              sub,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: ClubText.tiny.copyWith(
-                                fontWeight: FontWeight.w500,
-                                color: dark ? Club.onInkDim : tone.fg,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-      ],
-    );
-  }
-}
-
-class _OfferBanner extends StatelessWidget {
-  const _OfferBanner({required this.listing, required this.lang});
-
-  final PackageListing listing;
-  final String lang;
-
-  @override
-  Widget build(BuildContext context) {
-    final off = discountPercent(listing.package) ?? 0;
-    return Material(
-      color: Club.lime,
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => clubOpenListing(context, listing),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'club.offerOf'.tr(namedArgs: {'center': listing.wash.wash.name}),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: ClubText.small.copyWith(color: Club.ink, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'club.offerTitle'.tr(namedArgs: {'off': '$off', 'item': listing.package.name(lang)}),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: ClubText.title.copyWith(color: Club.ink),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                width: 40,
-                height: 40,
-                decoration: const BoxDecoration(color: Club.ink, shape: BoxShape.circle),
-                child: const Icon(Icons.arrow_forward_rounded, color: Club.lime, size: 18),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

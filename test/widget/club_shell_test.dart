@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lifeliensclub/club/club_items.dart';
 import 'package:lifeliensclub/club/club_data.dart';
+import 'package:lifeliensclub/club/club_home_parts.dart';
 import 'package:lifeliensclub/club/club_shell.dart';
 import 'package:lifeliensclub/models/service_category.dart';
 
@@ -72,29 +73,29 @@ void main() {
     ];
     await pumpShell(tester);
     expect(find.text('هلا محمد 👋'), findsOneWidget);
-    expect(find.text('وش تحتاج سيارتك؟'), findsOneWidget);
     expect(find.text('خصم 20% على تغيير الزيت'), findsOneWidget);
 
-    // فئة من غير خدمات: بتظهر بصورتها من اللوحة، وجواها رسالة
+    // فئة من غير خدمات: بتظهر بصورتها من اللوحة، واختيارها يعرض رسالة
     final tile = find.text('فئة تجريبية');
-    await tester.scrollUntilVisible(tile, 200, scrollable: find.byType(Scrollable).first);
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 300));
-    await tester.pumpAndSettle();
-    expect(find.text('لا توجد خدمات حالياً'), findsOneWidget);
+    final strip = find.descendant(of: find.byType(ClubCategoryChips), matching: find.byType(Scrollable));
+    await tester.scrollUntilVisible(tile, 120, scrollable: strip);
     expect(
       find.byWidgetPredicate((w) => w is CategoryArt && w.imageUrl == 'https://example.com/panel.webp'),
       findsOneWidget,
     );
-    await shot(tester, '01c_categories');
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
     await tester.tap(tile);
     await tester.pumpAndSettle();
     expect(find.text('لا توجد خدمات حالياً'), findsOneWidget);
     expect(find.textContaining('يقدّم خدمات فئة تجريبية'), findsOneWidget);
     await shot(tester, '02b_category_empty');
-    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.scrollUntilVisible(find.text('الكل'), -120, scrollable: strip);
+    await tester.ensureVisible(find.text('الكل'));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+    await tester.tap(find.text('الكل'));
     await tester.pumpAndSettle();
+    expect(find.text('لا توجد خدمات حالياً'), findsNothing);
 
     await tester.scrollUntilVisible(find.text('منتجات قريبة منك'), 300, scrollable: find.byType(Scrollable).first);
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -260));
@@ -102,12 +103,17 @@ void main() {
     await shot(tester, '01b_products');
     await tester.scrollUntilVisible(find.text('قريب منك'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text('قريب منك'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('وش تحتاج سيارتك؟'), -300, scrollable: find.byType(Scrollable).first);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await tester.pumpAndSettle();
     await shot(tester, '01_home');
 
     // القسم ← العنصر، وصفحة المركز
     final first = data.categories.firstWhere((c) => data.catalog.availableCategories.contains(c.id));
-    await tester.tap(find.text(first.name('ar')).first);
+    await tester.tap(find.descendant(of: find.byType(ClubCategoryChips), matching: find.text(first.name('ar'))));
+    await tester.pumpAndSettle();
+    final seeAll = find.text('عرض الكل').first;
+    await tester.scrollUntilVisible(seeAll, 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(seeAll);
     await tester.pumpAndSettle();
     await shot(tester, '02_category');
     final listing = data.catalog.itemsIn(first.id).first;
@@ -120,7 +126,7 @@ void main() {
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await tester.pumpAndSettle();
 
-    final wash = data.catalog.washes.first;
+    final wash = data.catalog.washes.firstWhere((w) => w.items.any((p) => p.serviceCategory == first.id));
     final centerRow = find.descendant(of: find.byType(ClubCenterRow), matching: find.text(wash.wash.name));
     await tester.scrollUntilVisible(centerRow, 200, scrollable: find.byType(Scrollable).first);
     await tester.tap(centerRow);

@@ -96,46 +96,51 @@ class _ClubCategoryScreenState extends State<ClubCategoryScreen> {
               ),
             ),
           ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(Club.gutter, 16, Club.gutter, 0),
-            sliver: SliverToBoxAdapter(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      [
-                        'club.itemsFromCenters'.tr(namedArgs: {'items': '${items.length}', 'centers': '$centers'}),
-                        if (car != null) 'club.forCar'.tr(namedArgs: {'car': car.label.isEmpty ? car.plate : car.label}),
-                      ].join(' • '),
-                      style: ClubText.small.copyWith(fontSize: 13),
+          if (all.isNotEmpty)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(Club.gutter, 16, Club.gutter, 0),
+              sliver: SliverToBoxAdapter(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        [
+                          'club.itemsFromCenters'.tr(namedArgs: {'items': '${items.length}', 'centers': '$centers'}),
+                          if (car != null) 'club.forCar'.tr(namedArgs: {'car': car.label.isEmpty ? car.plate : car.label}),
+                        ].join(' • '),
+                        style: ClubText.small.copyWith(fontSize: 13),
+                      ),
                     ),
-                  ),
-                  PopupMenuButton<_Sort>(
-                    initialValue: _sort,
-                    onSelected: (s) => setState(() => _sort = s),
-                    itemBuilder: (_) => [
-                      PopupMenuItem(value: _Sort.nearest, child: Text('club.sortNearest'.tr())),
-                      PopupMenuItem(value: _Sort.cheapest, child: Text('club.sortCheapest'.tr())),
-                    ],
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.sort_rounded, size: 18),
-                        const SizedBox(width: 4),
-                        Text(
-                          _sort == _Sort.nearest ? 'club.sortNearest'.tr() : 'club.sortCheapest'.tr(),
-                          style: ClubText.bodyBold.copyWith(fontSize: 13),
-                        ),
+                    PopupMenuButton<_Sort>(
+                      initialValue: _sort,
+                      onSelected: (s) => setState(() => _sort = s),
+                      itemBuilder: (_) => [
+                        PopupMenuItem(value: _Sort.nearest, child: Text('club.sortNearest'.tr())),
+                        PopupMenuItem(value: _Sort.cheapest, child: Text('club.sortCheapest'.tr())),
                       ],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.sort_rounded, size: 18),
+                          const SizedBox(width: 4),
+                          Text(
+                            _sort == _Sort.nearest ? 'club.sortNearest'.tr() : 'club.sortCheapest'.tr(),
+                            style: ClubText.bodyBold.copyWith(fontSize: 13),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
           if (items.isEmpty)
             SliverToBoxAdapter(
-              child: ClubEmpty(icon: Icons.search_off_rounded, title: 'club.nothingHere'.tr()),
+              child: ClubEmpty(
+                icon: Icons.storefront_outlined,
+                title: 'club.noServicesYet'.tr(),
+                body: 'club.noServicesBody'.tr(namedArgs: {'category': widget.category.name(lang)}),
+              ),
             )
           else if (packagesOnly)
             SliverPadding(

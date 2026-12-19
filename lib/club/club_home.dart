@@ -77,11 +77,8 @@ class _ClubHomeState extends State<ClubHome> {
         : 'club.hello'.tr(namedArgs: {'name': firstName});
     final greeting = now.hour < 12 ? 'club.morning'.tr() : 'club.evening'.tr();
 
-    final available = data.catalog.availableCategories;
-    final tiles = [
-      for (final c in data.categories)
-        if (available.contains(c.id)) c,
-    ];
+    // كل الفئات المفعّلة من اللوحة، حتى اللي لسه ما فيها خدمات
+    final tiles = data.categories;
     final listings = data.allListings;
     final offer = ([
       for (final l in listings)
@@ -200,13 +197,16 @@ class _ClubHomeState extends State<ClubHome> {
                     action: 'club.retry'.tr(),
                     onAction: data.load,
                   ))
-                else if (data.catalog.washes.isEmpty)
+                else if (data.catalog.washes.isEmpty) ...[
+                  g(Text('club.whatDoesYourCarNeed'.tr(), style: ClubText.section)),
+                  const SizedBox(height: 12),
+                  g(_CategoryGrid(categories: tiles, lang: lang)),
                   g(ClubEmpty(
                     icon: Icons.location_searching_rounded,
                     title: 'club.noCentersTitle'.tr(),
                     body: 'club.noCentersBody'.tr(),
-                  ))
-                else ...[
+                  )),
+                ] else ...[
                   g(const ClubBannerCarousel()),
                   const SizedBox(height: 18),
                   g(Text('club.whatDoesYourCarNeed'.tr(), style: ClubText.section)),
@@ -443,13 +443,16 @@ class _CategoryGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final data = ClubScope.of(context);
-    return GridView.count(
-      crossAxisCount: 2,
+    return GridView(
+      padding: EdgeInsets.zero,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: 1.65,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        mainAxisExtent: 124,
+      ),
       children: [
         for (final c in categories)
           Builder(
@@ -459,7 +462,9 @@ class _CategoryGrid extends StatelessWidget {
               final centers = items.map((l) => l.wash.wash.id).toSet().length;
               final prices = items.map((l) => l.package.minPrice).whereType<double>();
               final dark = tone.bg == Club.ink;
-              final sub = c.id == 'wash' && prices.isNotEmpty
+              final sub = items.isEmpty
+                  ? 'club.noServicesYet'.tr()
+                  : c.id == 'wash' && prices.isNotEmpty
                   ? 'club.fromPrice'.tr(namedArgs: {'price': formatPrice(prices.reduce((a, b) => a < b ? a : b))})
                   : 'club.centersCount'.plural(centers);
               return Material(
@@ -476,9 +481,18 @@ class _CategoryGrid extends StatelessWidget {
                     padding: const EdgeInsets.all(14),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Icon(tone.icon, color: tone.fg, size: 26),
+                        // الصورة اللي الإدارة حاطتها للفئة من اللوحة
+                        Expanded(
+                          child: AspectRatio(
+                            aspectRatio: 1,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: CategoryArt(icon: c.icon, imageUrl: c.imageUrl),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [

@@ -11,24 +11,18 @@ import 'club_fly.dart';
 import 'club_items.dart';
 import 'club_theme.dart';
 
-/// يضيف عنصر للسلة ويطيّر صورته لأيقونة السلة (من غير أي شريط).
-/// [from] = المكان اللي الصورة بتطير منه. بيرجّع false لو ما اتضافش.
-Future<bool> clubAddToCart(
-  BuildContext context,
-  PackageListing listing, {
-  SizePrice? price,
-  int quantity = 1,
-  Rect? from,
-}) async {
+/// يجهّز العنصر للشراء (الحجم، السيارة، اللوحة). null = فيه شي ناقص، ووصلت
+/// العميل رسالة به.
+CartItem? clubBuildItem(BuildContext context, PackageListing listing, {SizePrice? price, int quantity = 1}) {
   final p = listing.package;
   final data = ClubScope.read(context);
   final chosen = price ?? clubPriceFor(p, data.primarySize);
-  if (chosen == null) return false;
+  if (chosen == null) return null;
   if (p.soldOut) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('club.soldOut'.tr())));
-    return false;
+    return null;
   }
-  if (!ensureSignedIn(context, messageKey: 'guest.buyPackageMessage')) return false;
+  if (!ensureSignedIn(context, messageKey: 'guest.buyPackageMessage')) return null;
 
   // سيارة العميل لو حجمها نفس الحجم المختار (تفاصيلها بتظهر للمركز)
   final car = data.primaryVehicle;
@@ -44,12 +38,24 @@ Future<bool> clubAddToCart(
         ),
       ),
     );
-    return false;
+    return null;
   }
-  final added = ClubCart.add(
-    CartItem.from(listing, price: chosen, quantity: quantity, vehicleId: sameCar?.id, plate: sameCar?.plate),
-  );
-  if (!added) {
+  return CartItem.from(listing, price: chosen, quantity: quantity, vehicleId: sameCar?.id, plate: sameCar?.plate);
+}
+
+/// يضيف عنصر للسلة ويطيّر صورته لأيقونة السلة (من غير أي شريط).
+/// [from] = المكان اللي الصورة بتطير منه. يرجّع false لو ما انضاف.
+Future<bool> clubAddToCart(
+  BuildContext context,
+  PackageListing listing, {
+  SizePrice? price,
+  int quantity = 1,
+  Rect? from,
+}) async {
+  final p = listing.package;
+  final item = clubBuildItem(context, listing, price: price, quantity: quantity);
+  if (item == null) return false;
+  if (!ClubCart.add(item)) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('club.cartFull'.tr())));
     return false;
   }

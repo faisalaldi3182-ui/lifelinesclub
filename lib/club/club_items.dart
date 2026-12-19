@@ -120,6 +120,40 @@ class ClubCenterRow extends StatelessWidget {
   }
 }
 
+/// صف كروت أفقي بعنوان (مقترحات صفحة المنتج والسلة).
+class ClubListingRail extends StatelessWidget {
+  const ClubListingRail({super.key, required this.title, required this.items, this.showCenter = true});
+
+  final String title;
+  final List<PackageListing> items;
+  final bool showCenter;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Club.gutter),
+        child: ClubSectionTitle(title),
+      ),
+      const SizedBox(height: 10),
+      SizedBox(
+        height: 250,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: Club.gutter),
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 10),
+          itemBuilder: (_, i) => SizedBox(
+            width: 152,
+            child: ClubProductCard(listing: items[i], showCenter: showCenter),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
 /// كارت منتج بستايل المتاجر الكبيرة: صورة على خلفية فاتحة، شارة خصم
 /// ومفضلة فوق، زرار "+" على ركن الصورة بيتحول لعدّاد (− 2 +) بعد الإضافة،
 /// وتحت: السعر كبير والقديم مشطوب، التوفير، الاسم، المركز والتقييم والمسافة.

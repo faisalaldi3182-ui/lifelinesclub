@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -13,6 +14,7 @@ import 'club_card.dart';
 import 'club_cart.dart';
 import 'club_data.dart';
 import 'club_fly.dart';
+import 'club_items.dart';
 import 'club_theme.dart';
 import 'club_widgets.dart';
 
@@ -24,17 +26,14 @@ const _methods = <(String, IconData)>[
   ('tamara', Icons.calendar_view_month_rounded),
 ];
 
-/// السلة والدفع: العناصر مجمّعة بالمركز، طريقة الدفع، والإجمالي.
-class ClubCartScreen extends StatefulWidget {
-  const ClubCartScreen({super.key, this.service = const CartCheckoutService()});
+/// Apple Pay يشتغل على أجهزة أبل بس.
+bool get _applePay => defaultTargetPlatform == TargetPlatform.iOS;
 
-  final CartCheckoutService service;
+bool _isInstallment(String method) => method == 'tabby' || method == 'tamara';
 
-  @override
-  State<ClubCartScreen> createState() => _ClubCartScreenState();
-}
-
-class _ClubCartScreenState extends State<ClubCartScreen> {
+/// مسار الدفع المشترك (السلة و"اشترِ الآن"): يفتح صفحة الدفع، يتابع الحالة،
+/// وبعدها شاشة "تم الدفع".
+mixin _PayFlow<T extends StatefulWidget> on State<T> {
   String _method = 'card';
   bool _busy = false;
   String? _error;
@@ -42,11 +41,13 @@ class _ClubCartScreenState extends State<ClubCartScreen> {
   CartSession? _session;
   StreamSubscription<CartStatus>? _sub;
 
-  @override
-  void initState() {
-    super.initState();
-    ClubCart.load();
-  }
+  CartCheckoutService get service;
+
+  /// العناصر اللي بتندفع الحين.
+  List<CartItem> get payItems;
+
+  /// بعد نجاح الدفع (السلة تفضى).
+  void onPaid() {}
 
   @override
   void dispose() {
@@ -55,7 +56,7 @@ class _ClubCartScreenState extends State<ClubCartScreen> {
   }
 
   Future<void> _pay() async {
-    final items = ClubCart.items.value;
+    final items = payItems;
     if (items.isEmpty) return;
     setState(() {
       _busy = true;
@@ -63,22 +64,22 @@ class _ClubCartScreenState extends State<ClubCartScreen> {
       _errorIndex = null;
     });
     try {
-      final session = await widget.service.checkout(items, method: _method);
+      final session = await service.checkout(items, method: _method);
+      if (!mounted) return;
       _session = session;
       await _sub?.cancel();
-      _sub = widget.service.watch(session.groupId).listen((s) {
+      _sub = service.watch(session.groupId).listen((s) {
         if (!mounted) return;
         if (s.status == 'paid') {
           _sub?.cancel();
           HapticFeedback.mediumImpact();
-          final paidItems = ClubCart.items.value;
-          ClubCart.clear();
+          onPaid();
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
               settings: const RouteSettings(name: '/club/paid'),
               builder: (ctx) => Theme(
                 data: Club.theme(Theme.of(ctx)),
-                child: ClubPaidScreen(status: s, items: paidItems, amount: session.amount),
+                child: ClubPaidScreen(status: s, items: items, amount: session.amount),
               ),
             ),
           );
@@ -115,6 +116,33 @@ class _ClubCartScreenState extends State<ClubCartScreen> {
     final opened = await launchUrl(session.checkoutUrl, mode: LaunchMode.inAppBrowserView);
     if (!opened && mounted) setState(() => _error = 'club.payOpenFailed'.tr());
   }
+}
+
+/// السلة والدفع: العناصر مجمّعة بالمركز، طريقة الدفع، والإجمالي.
+class ClubCartScreen extends StatefulWidget {
+  const ClubCartScreen({super.key, this.service = const CartCheckoutService()});
+
+  final CartCheckoutService service;
+
+  @override
+  State<ClubCartScreen> createState() => _ClubCartScreenState();
+}
+
+class _ClubCartScreenState extends State<ClubCartScreen> with _PayFlow {
+  @override
+  CartCheckoutService get service => widget.service;
+
+  @override
+  List<CartItem> get payItems => ClubCart.items.value;
+
+  @override
+  void onPaid() => ClubCart.clear();
+
+  @override
+  void initState() {
+    super.initState();
+    ClubCart.load();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -123,7 +151,7 @@ class _ClubCartScreenState extends State<ClubCartScreen> {
       valueListenable: ClubCart.items,
       builder: (context, items, _) {
         final installment = ClubCart.installmentAllowed;
-        if (!installment && (_method == 'tabby' || _method == 'tamara')) _method = 'card';
+        if (!installment && _isInstallment(_method)) _method = 'card';
         final total = ClubCart.total(_method);
         // تجميع بالمركز مع الحفاظ على ترتيب الإضافة
         final groups = <String, List<(int, CartItem)>>{};
@@ -133,7 +161,7 @@ class _ClubCartScreenState extends State<ClubCartScreen> {
         final waiting = _session != null;
 
         return ClubInkScaffold(
-          sheetPadding: const EdgeInsets.fromLTRB(20, 30, 20, 0),
+          sheetPadding: items.isEmpty ? const EdgeInsets.only(top: 20) : const EdgeInsets.fromLTRB(20, 30, 20, 0),
           top: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 22),
             child: Row(
@@ -151,34 +179,10 @@ class _ClubCartScreenState extends State<ClubCartScreen> {
             ),
           ),
           body: items.isEmpty
-              ? ClubEmpty(
-                  icon: Icons.shopping_bag_outlined,
-                  title: 'club.cartEmpty'.tr(),
-                  body: 'club.cartEmptyBody'.tr(),
-                  action: 'club.browse'.tr(),
-                  onAction: () => Navigator.of(context).maybePop(),
-                )
+              ? const _EmptyCart()
               : ListView(
                   padding: const EdgeInsets.only(bottom: 20),
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: Club.okBg, borderRadius: BorderRadius.circular(16)),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(Icons.info_outline_rounded, color: Club.okText, size: 20),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'club.cartNote'.tr(),
-                              style: ClubText.small.copyWith(color: Club.okText, height: 1.6),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
                     for (final entry in groups.entries) ...[
                       _CenterGroup(
                         items: entry.value,
@@ -191,24 +195,11 @@ class _ClubCartScreenState extends State<ClubCartScreen> {
                     ],
                     Text('club.payMethod'.tr(), style: ClubText.bodyBold),
                     const SizedBox(height: 8),
-                    GridView.count(
-                      crossAxisCount: 2,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                      childAspectRatio: 3,
-                      children: [
-                        for (final (key, icon) in _methods)
-                          _MethodTile(
-                            label: 'club.method.$key'.tr(),
-                            hint: key == 'tabby' || key == 'tamara' ? 'club.method.${key}Hint'.tr() : null,
-                            icon: icon,
-                            selected: _method == key,
-                            enabled: !waiting && (installment || (key != 'tabby' && key != 'tamara')),
-                            onTap: () => setState(() => _method = key),
-                          ),
-                      ],
+                    _MethodList(
+                      selected: _method,
+                      installment: installment,
+                      enabled: !waiting && !_busy,
+                      onChanged: (m) => setState(() => _method = m),
                     ),
                     if (!installment && items.isNotEmpty) ...[
                       const SizedBox(height: 6),
@@ -252,6 +243,8 @@ class _ClubCartScreenState extends State<ClubCartScreen> {
                         loading: _busy,
                         onPressed: _pay,
                       ),
+                    const SizedBox(height: 8),
+                    const _SecureNote(),
                   ],
                 ),
         );
@@ -393,53 +386,355 @@ class _MiniStepper extends StatelessWidget {
   );
 }
 
-class _MethodTile extends StatelessWidget {
-  const _MethodTile({
-    required this.label,
+/// السلة الفاضية: دعوة للتصفّح + مقترحات بدل المساحة الفاضية.
+class _EmptyCart extends StatelessWidget {
+  const _EmptyCart();
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      for (final l in ClubScope.of(context).allListings)
+        if (l.wash.wash.isOpen && !l.package.soldOut) l,
+    ];
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        ClubEmpty(
+          icon: Icons.shopping_bag_outlined,
+          title: 'club.cartEmpty'.tr(),
+          body: 'club.cartEmptyBody'.tr(),
+          action: 'club.browse'.tr(),
+          onAction: () => Navigator.of(context).popUntil((r) => r.isFirst),
+        ),
+        if (items.isNotEmpty) ClubListingRail(title: 'club.youMayLike'.tr(), items: items.take(10).toList()),
+      ],
+    );
+  }
+}
+
+class _SecureNote extends StatelessWidget {
+  const _SecureNote();
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Icon(Icons.lock_outline_rounded, size: 15, color: Club.muted),
+      const SizedBox(width: 6),
+      Flexible(child: Text('club.securePayment'.tr(), style: ClubText.small.copyWith(fontSize: 12.5))),
+    ],
+  );
+}
+
+/// طرق الدفع في صفحة السلة: صف لكل طريقة.
+class _MethodList extends StatelessWidget {
+  const _MethodList({
+    required this.selected,
+    required this.installment,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final String selected;
+  final bool installment;
+  final bool enabled;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final methods = [
+      for (final m in _methods)
+        if (m.$1 != 'apple_pay' || _applePay) m,
+    ];
+    return Material(
+      color: Club.bg,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (final (i, (key, icon)) in methods.indexed) ...[
+            if (i > 0) Divider(height: 1, indent: 16, endIndent: 16, color: Club.line),
+            _row(key, icon, enabled && (installment || !_isInstallment(key))),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _row(String key, IconData icon, bool on) => Semantics(
+    selected: selected == key,
+    button: true,
+    child: InkWell(
+      onTap: on ? () => onChanged(key) : null,
+      child: Opacity(
+        opacity: on || selected == key ? 1 : 0.4,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: selected == key ? Club.lime : null,
+                  border: selected == key ? null : Border.all(color: Club.faint, width: 2),
+                ),
+                child: selected == key ? const Icon(Icons.check_rounded, size: 16, color: Club.ink) : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text('club.method.$key'.tr(), style: ClubText.bodyBold)),
+              if (_isInstallment(key)) Text('club.method.${key}Hint'.tr(), style: ClubText.small.copyWith(fontSize: 12.5)),
+              const SizedBox(width: 10),
+              Icon(icon, size: 22, color: Club.muted),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// اشترِ الآن
+// ---------------------------------------------------------------------------
+
+/// نافذة دفع سريعة لعنصر واحد من غير ما نلمس السلة.
+Future<void> showClubQuickPay(
+  BuildContext context,
+  CartItem item, {
+  CartCheckoutService service = const CartCheckoutService(),
+}) {
+  final theme = Club.theme(Theme.of(context));
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Club.surface,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    builder: (_) => Theme(
+      data: theme,
+      child: _QuickPaySheet(item: item, service: service),
+    ),
+  );
+}
+
+class _QuickPaySheet extends StatefulWidget {
+  const _QuickPaySheet({required this.item, required this.service});
+
+  final CartItem item;
+  final CartCheckoutService service;
+
+  @override
+  State<_QuickPaySheet> createState() => _QuickPaySheetState();
+}
+
+class _QuickPaySheetState extends State<_QuickPaySheet> with _PayFlow {
+  /// الطريقة المختارة من المربعات (Apple Pay له زر لوحده فوق).
+  String _tile = 'card';
+
+  @override
+  CartCheckoutService get service => widget.service;
+
+  @override
+  List<CartItem> get payItems => [widget.item];
+
+  void _payWith(String method) {
+    _method = method;
+    _pay();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    final amount = formatPrice(item.priceFor(_tile));
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + MediaQuery.paddingOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 44,
+              height: 5,
+              decoration: BoxDecoration(color: Club.handle, borderRadius: BorderRadius.circular(3)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text('club.quickPayTitle'.tr(), style: ClubText.h1.copyWith(fontSize: 21)),
+              ),
+              ClubCircleButton(
+                icon: Icons.close_rounded,
+                background: Club.surfaceAlt,
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                onTap: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              ClubThumb(tone: categoryTone(item.category), imageUrl: item.imageUrl, size: 56),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.name(context.locale.languageCode),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: ClubText.bodyBold.copyWith(fontSize: 15),
+                    ),
+                    Text(
+                      [
+                        item.washName,
+                        if (item.isPackage) item.size.labelKey.tr() else '${'club.quantity'.tr()} ${item.quantity}',
+                      ].join(' • '),
+                      style: ClubText.small.copyWith(fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              ClubPrice(amount, style: ClubText.title),
+            ],
+          ),
+          const SizedBox(height: 18),
+          if (_session != null) ...[
+            Row(
+              children: [
+                const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('club.waitingPayment'.tr(), style: ClubText.small.copyWith(fontSize: 13)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            ClubPrimaryButton(label: 'club.reopenPayment'.tr(), onPressed: _openPayment),
+          ] else ...[
+            if (_applePay) ...[
+              SizedBox(
+                height: Club.buttonHeight,
+                child: FilledButton.icon(
+                  onPressed: _busy ? null : () => _payWith('apple_pay'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Club.strong,
+                    foregroundColor: Club.onStrong,
+                    shape: const StadiumBorder(),
+                  ),
+                  icon: const Icon(Icons.apple, size: 24),
+                  label: Text(
+                    'club.method.apple_pay'.tr(),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(child: Divider(color: Club.line)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text('club.orOtherMethod'.tr(), style: ClubText.small.copyWith(fontSize: 13)),
+                  ),
+                  Expanded(child: Divider(color: Club.line)),
+                ],
+              ),
+            ] else
+              Text('club.payMethod'.tr(), style: ClubText.bodyBold),
+            const SizedBox(height: 12),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, (key, icon)) in _methods.where((m) => m.$1 != 'apple_pay').indexed) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: _QuickTile(
+                        icon: icon,
+                        label: 'club.method.$key'.tr(),
+                        hint: _isInstallment(key) ? 'club.method.${key}Hint'.tr() : 'club.payFull'.tr(),
+                        selected: _tile == key,
+                        enabled: !_busy && (item.installmentEnabled || !_isInstallment(key)),
+                        onTap: () => setState(() => _tile = key),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            ClubPrimaryButton(
+              label: 'club.payAmount'.tr(namedArgs: {'amount': amount}),
+              loading: _busy,
+              onPressed: () => _payWith(_tile),
+            ),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Club.dangerBg, borderRadius: BorderRadius.circular(14)),
+              child: Text(_error!, style: ClubText.small.copyWith(color: Club.danger, fontSize: 13)),
+            ),
+          ],
+          const SizedBox(height: 12),
+          const _SecureNote(),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickTile extends StatelessWidget {
+  const _QuickTile({
     required this.icon,
+    required this.label,
+    required this.hint,
     required this.selected,
     required this.enabled,
     required this.onTap,
-    this.hint,
   });
 
-  final String label;
-  final String? hint;
   final IconData icon;
+  final String label;
+  final String hint;
   final bool selected;
   final bool enabled;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Opacity(
-    opacity: enabled ? 1 : 0.4,
-    child: Material(
-      color: selected ? Club.okBg : Club.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: selected ? Club.strong : Club.line, width: selected ? 2 : 1.5),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: enabled ? onTap : null,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 20, color: Club.text),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: ClubText.bodyBold.copyWith(fontSize: 13)),
-                    if (hint != null)
-                      Text(hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: ClubText.small.copyWith(fontSize: 10)),
-                  ],
-                ),
-              ),
-            ],
+  Widget build(BuildContext context) => Semantics(
+    selected: selected,
+    button: true,
+    child: Opacity(
+      opacity: enabled || selected ? 1 : 0.4,
+      child: Material(
+        color: selected ? Club.surfaceAlt : Club.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: selected ? Club.strong : Club.line, width: selected ? 2 : 1.5),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: enabled ? onTap : null,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, size: 22, color: selected ? Club.text : Club.muted),
+                const SizedBox(height: 8),
+                Text(label, style: ClubText.bodyBold),
+                Text(hint, style: ClubText.small),
+              ],
+            ),
           ),
         ),
       ),

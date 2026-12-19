@@ -122,7 +122,10 @@ class ClubInkScaffold extends StatelessWidget {
             child: top,
           ),
           Expanded(
-            child: ClubSheet(padding: sheetPadding, child: body),
+            // الورقة بعرض الشاشة كله حتى لو محتواها صغير (السلة الفاضية)
+            child: SizedBox.expand(
+              child: ClubSheet(padding: sheetPadding, child: body),
+            ),
           ),
           if (bottom != null)
             ColoredBox(

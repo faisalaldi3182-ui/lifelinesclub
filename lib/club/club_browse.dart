@@ -11,6 +11,7 @@ import '../services/wash_discovery_service.dart';
 import 'club_checkout.dart';
 import 'club_data.dart';
 import 'club_items.dart';
+import 'club_market.dart';
 import 'club_theme.dart';
 import 'club_widgets.dart';
 
@@ -29,9 +30,16 @@ class ClubCategoryScreen extends StatefulWidget {
 
 enum _Sort { nearest, cheapest }
 
+enum _CenterSort { nearest, rating, offers }
+
 class _ClubCategoryScreenState extends State<ClubCategoryScreen> {
   _Sort _sort = _Sort.nearest;
   ItemKind? _kind;
+
+  /// مراكز القسم أو عناصره: الغسيل يبدأ بالمراكز والباقي بالمنتجات.
+  late bool _byCenter = widget.category.isWash;
+  _CenterSort _centerSort = _CenterSort.nearest;
+  bool _openOnly = false;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +57,17 @@ class _ClubCategoryScreenState extends State<ClubCategoryScreen> {
     final centers = items.map((l) => l.wash.wash.id).toSet().length;
     final packagesOnly = items.isNotEmpty && items.every((l) => l.package.isPackage);
     final car = data.primaryVehicle;
+    final washes = [
+      for (final w in data.catalog.washes)
+        if (w.offers(widget.category.id) && (!_openOnly || w.wash.isOpen))
+          if (_centerSort != _CenterSort.offers || clubBestOff(w, widget.category.id) != null) w,
+    ];
+    if (_centerSort == _CenterSort.rating) {
+      washes.sort((a, b) => (b.wash.ratingAvg ?? 0).compareTo(a.wash.ratingAvg ?? 0));
+    }
+    final prices = all.map((l) => l.package.minPrice).whereType<double>();
+    Widget sortChip(_CenterSort sort, String label) =>
+        _chip(label, _centerSort == sort, () => setState(() => _centerSort = sort));
 
     return Scaffold(
       backgroundColor: Club.bg,
@@ -78,25 +97,84 @@ class _ClubCategoryScreenState extends State<ClubCategoryScreen> {
                       const ClubCartButton(),
                     ],
                   ),
-                  if (kinds.length > 1) ...[
-                    const SizedBox(height: 16),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          _chip('club.all'.tr(), _kind == null, () => setState(() => _kind = null)),
-                          for (final k in ItemKind.values)
-                            if (kinds.contains(k))
-                              _chip('club.kind.${k.name}'.tr(), _kind == k, () => setState(() => _kind = k)),
-                        ],
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.category.isWash ? 'club.washTagline'.tr() : 'club.categoryTagline'.tr(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: ClubText.h1.copyWith(color: Colors.white, fontSize: 25, height: 1.3),
+                            ),
+                            if (prices.isNotEmpty)
+                              Text(
+                                'club.fromPriceNear'.tr(
+                                  namedArgs: {'price': formatPrice(prices.reduce((a, b) => a < b ? a : b))},
+                                ),
+                                style: ClubText.body.copyWith(color: Club.lime, fontSize: 15),
+                              ),
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 10),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(widget.category.imageUrl.isEmpty ? 0 : 22),
+                        child: SizedBox(
+                          width: 104,
+                          height: 96,
+                          child: CategoryArt(icon: widget.category.icon, imageUrl: widget.category.imageUrl),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (all.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    ClubSegmented(
+                      labels: ['club.centers'.tr(), 'club.itemsTab'.tr()],
+                      index: _byCenter ? 0 : 1,
+                      onChanged: (i) => setState(() => _byCenter = i == 0),
                     ),
                   ],
+                  const SizedBox(height: 12),
                 ],
               ),
             ),
           ),
-          if (all.isNotEmpty)
+          if (_byCenter && all.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: _chips([
+                sortChip(_CenterSort.nearest, 'club.sortNearest'.tr()),
+                sortChip(_CenterSort.rating, 'club.sortRating'.tr()),
+                sortChip(_CenterSort.offers, 'club.withOffers'.tr()),
+                _chip('club.openNow'.tr(), _openOnly, () => setState(() => _openOnly = !_openOnly)),
+              ]),
+            ),
+            if (washes.isEmpty)
+              SliverToBoxAdapter(
+                child: ClubEmpty(icon: Icons.storefront_outlined, title: 'club.noCentersFilter'.tr()),
+              ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(Club.gutter, 12, Club.gutter, 32),
+              sliver: SliverList.separated(
+                itemCount: washes.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (_, i) => ClubCenterStrip(wash: washes[i], category: widget.category.id),
+              ),
+            ),
+          ],
+          if (!_byCenter && kinds.length > 1)
+            SliverToBoxAdapter(
+              child: _chips([
+                _chip('club.all'.tr(), _kind == null, () => setState(() => _kind = null)),
+                for (final k in ItemKind.values)
+                  if (kinds.contains(k)) _chip('club.kind.${k.name}'.tr(), _kind == k, () => setState(() => _kind = k)),
+              ]),
+            ),
+          if (!_byCenter && all.isNotEmpty)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(Club.gutter, 16, Club.gutter, 0),
               sliver: SliverToBoxAdapter(
@@ -134,7 +212,9 @@ class _ClubCategoryScreenState extends State<ClubCategoryScreen> {
                 ),
               ),
             ),
-          if (items.isEmpty)
+          if (_byCenter && all.isNotEmpty)
+            const SliverToBoxAdapter()
+          else if (items.isEmpty)
             SliverToBoxAdapter(
               child: ClubEmpty(
                 icon: Icons.storefront_outlined,
@@ -174,22 +254,28 @@ class _ClubCategoryScreenState extends State<ClubCategoryScreen> {
     );
   }
 
+  Widget _chips(List<Widget> children) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.fromLTRB(Club.gutter, 14, Club.gutter, 0),
+    child: Row(children: children),
+  );
+
   Widget _chip(String label, bool selected, VoidCallback onTap) => Padding(
     padding: const EdgeInsetsDirectional.only(end: 8),
     child: Material(
-      color: selected ? Club.lime : Club.inkSoft,
-      shape: const StadiumBorder(),
+      color: selected ? Club.lime : Club.surface,
+      shape: StadiumBorder(side: BorderSide(color: selected ? Club.lime : Club.line)),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
           child: Text(
             label,
             style: ClubText.body.copyWith(
               fontSize: 13,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-              color: selected ? Club.ink : Colors.white,
+              color: selected ? Club.ink : Club.text,
             ),
           ),
         ),

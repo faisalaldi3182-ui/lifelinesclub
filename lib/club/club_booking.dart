@@ -25,6 +25,8 @@ class ClubAppointment {
   String get status => '${raw['status']}';
   String get cancelReason => '${raw['cancel_reason'] ?? ''}';
   DateTime? get startsAt => apiDate(raw['starts_at']);
+  double? get latitude => double.tryParse('${raw['latitude']}');
+  double? get longitude => double.tryParse('${raw['longitude']}');
 
   bool isUpcoming(DateTime now) => (status == 'pending' || status == 'confirmed') && (startsAt?.isAfter(now) ?? false);
 }
@@ -299,36 +301,8 @@ class ClubAppointmentsScreen extends StatefulWidget {
 class _ClubAppointmentsScreenState extends State<ClubAppointmentsScreen> {
   late final _stream = widget.service.watchMine();
 
-  Future<void> _cancel(ClubAppointment a) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('club.apptCancelTitle'.tr()),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text('club.apptKeep'.tr())),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text('club.apptCancel'.tr())),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      await widget.service.cancel(a.id);
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
-    }
-  }
-
-  (String, Color, Color) _look(ClubAppointment a) => switch (a.status) {
-    'confirmed' => ('club.apptConfirmed'.tr(), Club.okBg, Club.okText),
-    'completed' => ('club.apptCompleted'.tr(), Club.surfaceAlt, Club.text),
-    'cancelled' => ('club.apptCancelled'.tr(), Club.dangerBg, Club.danger),
-    'no_show' => ('club.apptNoShow'.tr(), Club.dangerBg, Club.danger),
-    _ => ('club.apptPending'.tr(), Club.warnBg, Club.warnText),
-  };
-
   @override
   Widget build(BuildContext context) {
-    final lang = context.locale.languageCode;
     return ClubInkScaffold(
       top: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
@@ -362,51 +336,147 @@ class _ClubAppointmentsScreenState extends State<ClubAppointmentsScreen> {
             padding: const EdgeInsets.only(bottom: 20),
             itemCount: list.length,
             separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (context, i) {
-              final a = list[i];
-              final (label, bg, fg) = _look(a);
-              final at = a.startsAt == null ? null : riyadhTime(a.startsAt!);
-              return ClubCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(child: Text(a.washName, style: ClubText.bodyBold)),
-                        ClubPill(label, background: bg, color: fg),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    if (at != null) Text(DateFormat.yMMMEd(lang).add_jm().format(at), style: ClubText.body),
-                    Text([a.branchName, a.service].where((s) => s.isNotEmpty).join(' • '), style: ClubText.small),
-                    if (a.status == 'cancelled' && a.cancelReason.isNotEmpty)
-                      Text(a.cancelReason, style: ClubText.small.copyWith(color: Club.danger)),
-                    if (a.isUpcoming(now)) ...[
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          if (a.washPhone.isNotEmpty)
-                            TextButton.icon(
-                              onPressed: () => launchUrl(Uri(scheme: 'tel', path: a.washPhone)),
-                              icon: const Icon(Icons.call_outlined, size: 18),
-                              label: Text('club.call'.tr()),
-                              style: TextButton.styleFrom(foregroundColor: Club.strong),
-                            ),
-                          const Spacer(),
-                          TextButton(
-                            onPressed: () => _cancel(a),
-                            style: TextButton.styleFrom(foregroundColor: Club.danger),
-                            child: Text('club.apptCancel'.tr()),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              );
-            },
+            itemBuilder: (context, i) =>
+                ClubAppointmentCard(appointment: list[i], service: widget.service, border: true),
           );
         },
+      ),
+    );
+  }
+}
+
+/// يتأكد من العميل وبعدها يلغي الموعد.
+Future<void> clubCancelAppointment(BuildContext context, AppointmentService service, ClubAppointment a) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('club.apptCancelTitle'.tr()),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text('club.apptKeep'.tr())),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text('club.apptCancel'.tr())),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  try {
+    await service.cancel(a.id);
+  } catch (e) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+  }
+}
+
+(String, Color, Color) clubAppointmentLook(ClubAppointment a) => switch (a.status) {
+  'confirmed' => ('club.apptConfirmed'.tr(), Club.okBg, Club.okText),
+  'completed' => ('club.apptCompleted'.tr(), Club.surfaceAlt, Club.text),
+  'cancelled' => ('club.apptCancelled'.tr(), Club.dangerBg, Club.danger),
+  'no_show' => ('club.apptNoShow'.tr(), Club.dangerBg, Club.danger),
+  _ => ('club.apptPending'.tr(), Club.warnBg, Club.warnText),
+};
+
+/// كارت موعد: الخدمة والوقت، خطواته، والاتجاهات والإلغاء للقادم.
+class ClubAppointmentCard extends StatelessWidget {
+  const ClubAppointmentCard({
+    super.key,
+    required this.appointment,
+    this.service = const AppointmentService(),
+    this.border = false,
+  });
+
+  final ClubAppointment appointment;
+  final AppointmentService service;
+
+  /// فوق سطح أبيض لازم حد يفصل الكارت.
+  final bool border;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.locale.languageCode;
+    final a = appointment;
+    final (label, bg, fg) = clubAppointmentLook(a);
+    final at = a.startsAt == null ? null : riyadhTime(a.startsAt!);
+    final upcoming = a.isUpcoming(DateTime.now());
+    final lat = a.latitude, lng = a.longitude;
+    return ClubCard(
+      border: border,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClubLogo(name: a.washName, url: a.washLogoUrl, size: 52),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(a.washName, style: ClubText.bodyBold.copyWith(fontSize: 15)),
+                    if (at != null)
+                      Text(
+                        (at.year == DateTime.now().year ? DateFormat.MMMEd(lang) : DateFormat.yMMMEd(lang))
+                            .add_jm()
+                            .format(at),
+                        style: ClubText.body.copyWith(fontSize: 13),
+                      ),
+                    if (a.service.isNotEmpty || a.branchName.isNotEmpty)
+                      Text(
+                        [a.service, a.branchName].where((s) => s.isNotEmpty).join(' • '),
+                        style: ClubText.small.copyWith(fontSize: 13),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              ClubPill(label, background: bg, color: fg),
+            ],
+          ),
+          if (a.status == 'cancelled' && a.cancelReason.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(a.cancelReason, style: ClubText.small.copyWith(color: Club.danger)),
+          ],
+          if (upcoming) ...[
+            const SizedBox(height: 14),
+            ClubSteps(
+              icons: const [Icons.check_rounded, Icons.storefront_rounded, Icons.auto_awesome_rounded],
+              labels: ['club.apptStepSent'.tr(), 'club.apptStepConfirmed'.tr(), 'club.apptStepDone'.tr()],
+              done: a.status == 'confirmed' ? 1 : 0,
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                if (lat != null && lng != null) ...[
+                  Expanded(
+                    child: ClubSmallButton(
+                      label: 'club.directions'.tr(),
+                      icon: Icons.near_me_outlined,
+                      onPressed: () => launchUrl(
+                        Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lng'),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: ClubOutlineButton(
+                    height: 46,
+                    label: 'club.apptCancel'.tr(),
+                    onPressed: () => clubCancelAppointment(context, service, a),
+                  ),
+                ),
+                if (a.washPhone.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  ClubCircleButton(
+                    icon: Icons.call_outlined,
+                    tooltip: 'club.call'.tr(),
+                    background: Club.surfaceAlt,
+                    onTap: () => launchUrl(Uri(scheme: 'tel', path: a.washPhone)),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }

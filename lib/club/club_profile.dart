@@ -2,7 +2,10 @@ import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../models/car_wash_models.dart';
+import '../models/vehicle.dart';
 import '../models/wash_card.dart';
+import '../screens/customer/car_make_logo.dart';
 import '../screens/customer/my_details_screen.dart';
 import '../screens/customer/my_invoices_screen.dart';
 import '../screens/customer/vehicles.dart';
@@ -47,12 +50,6 @@ class ClubProfile extends StatelessWidget {
 
     final menu = <(IconData, String, VoidCallback, String?)>[
       (
-        Icons.directions_car_filled_outlined,
-        'club.myCars'.tr(),
-        () => _open(context, '/club/cars', const MyVehiclesScreen()),
-        data.vehicles.isEmpty ? null : '${data.vehicles.length}',
-      ),
-      (
         Icons.favorite_border_rounded,
         'club.favorites'.tr(),
         () => _open(context, '/club/favorites', const ClubFavoritesScreen()),
@@ -84,11 +81,7 @@ class ClubProfile extends StatelessWidget {
           clubPush(
             context,
             '/notifications',
-            NotificationsScreen(
-              userId: user!.uid,
-              userRole: 'customer',
-              joinedAt: user.metadata.creationTime,
-            ),
+            NotificationsScreen(userId: user!.uid, userRole: 'customer', joinedAt: user.metadata.creationTime),
           );
         },
         null,
@@ -164,10 +157,7 @@ class ClubProfile extends StatelessWidget {
                             ),
                           ),
                           if (data.isGuest)
-                            TextButton(
-                              onPressed: () => ensureSignedIn(context),
-                              child: Text('club.signIn'.tr()),
-                            ),
+                            TextButton(onPressed: () => ensureSignedIn(context), child: Text('club.signIn'.tr())),
                         ],
                       ),
                       if (!data.isGuest) ...[
@@ -188,8 +178,19 @@ class ClubProfile extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 16),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            padding: const EdgeInsets.symmetric(horizontal: Club.gutter),
+            child: ClubSectionTitle(
+              'club.myCars'.tr(),
+              action: data.vehicles.isEmpty ? null : 'club.manageCars'.tr(),
+              onAction: () => _open(context, '/club/cars', const MyVehiclesScreen()),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _CarsRow(vehicles: data.vehicles, onOpen: () => _open(context, '/club/cars', const MyVehiclesScreen())),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
             child: Material(
               color: Club.surface,
               borderRadius: BorderRadius.circular(24),
@@ -206,7 +207,12 @@ class ClubProfile extends StatelessWidget {
                         children: [
                           if (trailing != null) Text(trailing, style: ClubText.small),
                           const SizedBox(width: 4),
-                          Icon(Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: Club.faint),
+                          Icon(
+                            Directionality.of(context) == TextDirection.rtl
+                                ? Icons.chevron_left_rounded
+                                : Icons.chevron_right_rounded,
+                            color: Club.faint,
+                          ),
                         ],
                       ),
                       onTap: onTap,
@@ -224,7 +230,10 @@ class ClubProfile extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
                     child: TextButton(
                       onPressed: () => AppV2.setEnabled(false),
-                      child: Text('club.backToClassic'.tr(), style: ClubText.small.copyWith(fontWeight: FontWeight.w700)),
+                      child: Text(
+                        'club.backToClassic'.tr(),
+                        style: ClubText.small.copyWith(fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ),
           ),
@@ -272,10 +281,7 @@ class ClubProfile extends StatelessWidget {
   Widget _stat(String value, String label, {bool highlight = false}) => Expanded(
     child: Container(
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-      decoration: BoxDecoration(
-        color: highlight ? Club.okBg : Club.bg,
-        borderRadius: BorderRadius.circular(16),
-      ),
+      decoration: BoxDecoration(color: highlight ? Club.okBg : Club.bg, borderRadius: BorderRadius.circular(16)),
       child: Column(
         children: [
           Text(value, style: ClubText.title.copyWith(color: highlight ? Club.okText : Club.text)),
@@ -289,6 +295,93 @@ class ClubProfile extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// سيارات العميل كروت جنب بعض (الأساسية أول)، أو كارت إضافة.
+class _CarsRow extends StatelessWidget {
+  const _CarsRow({required this.vehicles, required this.onOpen});
+
+  final List<Vehicle> vehicles;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.locale.languageCode;
+    if (vehicles.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Club.gutter),
+        child: ClubCard(
+          border: false,
+          onTap: onOpen,
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(color: Club.okBg, borderRadius: BorderRadius.circular(14)),
+                child: Icon(Icons.add_rounded, color: Club.okText),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text('club.addYourCar'.tr(), style: ClubText.body)),
+            ],
+          ),
+        ),
+      );
+    }
+    final cars = [...vehicles.where((v) => v.isDefault), ...vehicles.where((v) => !v.isDefault)];
+    final full = MediaQuery.sizeOf(context).width - Club.gutter * 2;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: Club.gutter),
+      child: Row(
+        children: [
+          for (final (i, v) in cars.indexed) ...[
+            if (i > 0) const SizedBox(width: 10),
+            SizedBox(
+              width: cars.length == 1 ? full : (full - 10) / 2,
+              child: ClubCard(
+                onTap: onOpen,
+                borderColor: i == 0 ? Club.strong : Club.line,
+                borderWidth: i == 0 ? 1.5 : 1,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        CarMakeLogo(makeKey: v.make, name: v.displayName(lang), size: 42),
+                        const SizedBox(width: 6),
+                        if (i == 0 && cars.length > 1)
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: ClubPill('club.mainCar'.tr(), background: Club.lime, color: Club.ink),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      v.displayName(lang),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ClubText.bodyBold.copyWith(fontSize: 15),
+                    ),
+                    Text(
+                      v.size.labelKey.tr(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ClubText.small.copyWith(fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 /// المفضلة: العناصر اللي العميل حطّ عليها قلب (من الكتالوج القريب).

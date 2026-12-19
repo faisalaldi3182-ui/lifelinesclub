@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/car_wash_models.dart';
+import '../models/service_category.dart';
 import '../screens/customer/marketplace_widgets.dart' show discountPercent;
 import '../services/wash_discovery_service.dart';
 import '../v2/v2_favorites.dart';
@@ -50,6 +51,72 @@ String? clubStockPhoto(WashPackage p) {
     _ => null,
   };
   return photo == null ? null : 'assets/images/club/$photo.jpg';
+}
+
+/// صورة العنصر، وإلا الصورة الجاهزة لنوعه، وإلا رسمة القسم.
+class ClubItemPhoto extends StatelessWidget {
+  const ClubItemPhoto({super.key, required this.package, this.stockOnly = false});
+
+  final WashPackage package;
+
+  /// من غير صورة المركز (مكانها لو ما اتحمّلت).
+  final bool stockOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final stock = clubStockPhoto(package);
+    final category = ClubScope.of(context).categories.where((c) => c.id == package.serviceCategory).firstOrNull;
+    final fallback = stock != null
+        ? Image.asset(stock, fit: BoxFit.cover, width: double.infinity, height: double.infinity)
+        : ColoredBox(
+            color: categoryTone(package.serviceCategory).bg,
+            child: Center(
+              child: FractionallySizedBox(
+                widthFactor: 0.62,
+                heightFactor: 0.62,
+                child: CategoryArt(icon: category?.icon ?? package.serviceCategory),
+              ),
+            ),
+          );
+    final url = package.imageUrls.firstOrNull ?? '';
+    if (url.isEmpty || stockOnly) return fallback;
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      cacheWidth: 800,
+      errorBuilder: (_, _, _) => fallback,
+    );
+  }
+}
+
+/// صورة صغيرة لعنصر اشتراه أو حطّه بالسلة (العنصر من الكتالوج لو لسه موجود).
+class ClubMiniPhoto extends StatelessWidget {
+  const ClubMiniPhoto({super.key, required this.listing, required this.category, this.imageUrl, this.size = 60});
+
+  final PackageListing? listing;
+  final String category;
+  final String? imageUrl;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = listing;
+    if (l == null || (imageUrl ?? '').isNotEmpty) {
+      return ClubThumb(tone: categoryTone(category), imageUrl: imageUrl, size: size);
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.28),
+      child: SizedBox(width: size, height: size, child: ClubItemPhoto(package: l.package)),
+    );
+  }
+}
+
+/// تكبير خط الجهاز (1 وفوق).
+double clubTextScale(BuildContext context) {
+  final s = MediaQuery.textScalerOf(context).scale(100) / 100;
+  return s < 1 ? 1 : s;
 }
 
 String clubDistance(double? km) => km == null
@@ -137,7 +204,15 @@ class ClubCenterRow extends StatelessWidget {
 
 /// صف كروت أفقي بعنوان (مقترحات صفحة المنتج والسلة).
 class ClubListingRail extends StatelessWidget {
-  const ClubListingRail({super.key, required this.title, required this.items, this.showCenter = true});
+  const ClubListingRail({
+    super.key,
+    required this.title,
+    required this.items,
+    this.showCenter = true,
+    this.onSeeAll,
+  });
+
+  final VoidCallback? onSeeAll;
 
   final String title;
   final List<PackageListing> items;
@@ -149,11 +224,12 @@ class ClubListingRail extends StatelessWidget {
     children: [
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: Club.gutter),
-        child: ClubSectionTitle(title),
+        child: ClubSectionTitle(title, action: onSeeAll == null ? null : 'club.seeAll'.tr(), onAction: onSeeAll),
       ),
       const SizedBox(height: 10),
       SizedBox(
-        height: 250,
+        // الخط الكبير: الكارت يطول بدل ما يقص الاسم
+        height: 250 + 70 * (clubTextScale(context) - 1),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: Club.gutter),
@@ -188,27 +264,6 @@ class _ClubProductCardState extends State<ClubProductCard> {
 
   PackageListing get listing => widget.listing;
 
-  /// "+": يضيف على طول (لو الحجم معروف)، وإلا يفتح التفاصيل يختار الحجم.
-  void _quickAdd() {
-    final size = ClubScope.read(context).primarySize;
-    if (!clubCanQuickAdd(listing, size)) {
-      clubOpenListing(context, listing);
-      return;
-    }
-    clubAddToCart(context, listing, from: clubRectOf(_imageKey));
-  }
-
-  void _step(CartItem item, int delta) {
-    HapticFeedback.selectionClick();
-    final q = item.quantity + delta;
-    if (q <= 0) {
-      ClubCart.remove(item.key);
-    } else {
-      ClubCart.setQuantity(item.key, q);
-      ClubCartTarget.arrivals.value++;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final lang = context.locale.languageCode;
@@ -216,18 +271,13 @@ class _ClubProductCardState extends State<ClubProductCard> {
     final p = listing.package;
     final w = listing.wash;
     final tone = categoryTone(p.serviceCategory);
+    final scale = clubTextScale(context);
     final price = clubPriceFor(p, data.primarySize);
     final off = discountPercent(p);
     final original = p.originalPrice;
     final saving = price != null && original != null && original > price.price ? original - price.price : null;
     final image = p.imageUrls.firstOrNull ?? '';
-    final stock = clubStockPhoto(p);
-    final placeholder = stock != null
-        ? Image.asset(stock, fit: BoxFit.cover)
-        : ColoredBox(
-            color: tone.bg,
-            child: Center(child: Icon(tone.icon, color: tone.fg, size: 44)),
-          );
+    final placeholder = ClubItemPhoto(package: p, stockOnly: true);
     final meta = [
       if (w.wash.ratingAvg case final r?) '★ ${r.toStringAsFixed(1)}',
       if (w.distanceKm != null) clubDistance(w.distanceKm),
@@ -276,25 +326,7 @@ class _ClubProductCardState extends State<ClubProductCard> {
                   PositionedDirectional(
                     bottom: 8,
                     end: 8,
-                    child: ValueListenableBuilder<List<CartItem>>(
-                      valueListenable: ClubCart.items,
-                      builder: (context, items, _) {
-                        final inCart = items.where((i) => i.washId == w.wash.id && i.packageId == p.id).firstOrNull;
-                        return AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
-                          transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
-                          child: inCart == null
-                              ? _AddButton(key: const ValueKey('add'), onTap: _quickAdd)
-                              : _Stepper(
-                                  key: const ValueKey('stepper'),
-                                  quantity: inCart.quantity,
-                                  canAdd: inCart.quantity < inCart.maxQuantity,
-                                  onMinus: () => _step(inCart, -1),
-                                  onPlus: () => _step(inCart, 1),
-                                ),
-                        );
-                      },
-                    ),
+                    child: ClubAddControl(listing: listing, imageKey: _imageKey),
                   ),
                 ],
               ),
@@ -334,7 +366,7 @@ class _ClubProductCardState extends State<ClubProductCard> {
                           ),
                   ),
                   SizedBox(
-                    height: 16,
+                    height: 16 * scale,
                     child: saving == null
                         ? null
                         : Text(
@@ -346,7 +378,7 @@ class _ClubProductCardState extends State<ClubProductCard> {
                   ),
                   const SizedBox(height: 2),
                   SizedBox(
-                    height: 36,
+                    height: 36 * scale,
                     child: Text(
                       p.name(lang),
                       maxLines: 2,
@@ -385,6 +417,62 @@ class _ClubProductCardState extends State<ClubProductCard> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// زر "+" اللي يتحول لعدّاد بعد الإضافة (كروت المنتجات وصفوف المركز).
+class ClubAddControl extends StatelessWidget {
+  const ClubAddControl({super.key, required this.listing, required this.imageKey});
+
+  final PackageListing listing;
+
+  /// مكان الصورة اللي بتطير منه للسلة.
+  final GlobalKey imageKey;
+
+  /// "+": يضيف على طول (لو الحجم معروف)، وإلا يفتح التفاصيل يختار الحجم.
+  void _quickAdd(BuildContext context) {
+    final size = ClubScope.read(context).primarySize;
+    if (!clubCanQuickAdd(listing, size)) {
+      clubOpenListing(context, listing);
+      return;
+    }
+    clubAddToCart(context, listing, from: clubRectOf(imageKey));
+  }
+
+  void _step(CartItem item, int delta) {
+    HapticFeedback.selectionClick();
+    final q = item.quantity + delta;
+    if (q <= 0) {
+      ClubCart.remove(item.key);
+    } else {
+      ClubCart.setQuantity(item.key, q);
+      ClubCartTarget.arrivals.value++;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = listing.package;
+    final w = listing.wash;
+    return ValueListenableBuilder<List<CartItem>>(
+      valueListenable: ClubCart.items,
+      builder: (context, items, _) {
+        final inCart = items.where((i) => i.washId == w.wash.id && i.packageId == p.id).firstOrNull;
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+          child: inCart == null
+              ? _AddButton(key: const ValueKey('add'), onTap: () => _quickAdd(context))
+              : _Stepper(
+                  key: const ValueKey('stepper'),
+                  quantity: inCart.quantity,
+                  canAdd: inCart.quantity < inCart.maxQuantity,
+                  onMinus: () => _step(inCart, -1),
+                  onPlus: () => _step(inCart, 1),
+                ),
+        );
+      },
     );
   }
 }

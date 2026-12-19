@@ -229,15 +229,17 @@ class ClubCircleButton extends StatelessWidget {
 
 /// زرار الرجوع (السهم بيتقلب مع اتجاه اللغة لوحده).
 class ClubBackButton extends StatelessWidget {
-  const ClubBackButton({super.key, this.background});
+  const ClubBackButton({super.key, this.background, this.iconColor});
 
   final Color? background;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) => ClubCircleButton(
     icon: Icons.arrow_back_rounded,
     tooltip: MaterialLocalizations.of(context).backButtonTooltip,
     background: background,
+    iconColor: iconColor,
     onTap: () => Navigator.of(context).maybePop(),
   );
 }
@@ -285,7 +287,7 @@ class ClubPrimaryButton extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (icon != null) ...[Icon(icon, size: 20), const SizedBox(width: 8)],
-                Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+                Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label))),
               ],
             ),
     ),
@@ -317,6 +319,7 @@ class ClubOutlineButton extends StatelessWidget {
         foregroundColor: Club.strong,
         side: BorderSide(color: Club.strong, width: 1.5),
         shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         textStyle: TextStyle(
           fontFamily: 'IBMPlexSansArabic',
           fontSize: 15,
@@ -327,7 +330,7 @@ class ClubOutlineButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[Icon(icon, size: 18), SizedBox(width: 6)],
-          Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label))),
         ],
       ),
     ),
@@ -370,6 +373,88 @@ class ClubPill extends StatelessWidget {
         style: ClubText.tiny.copyWith(color: color ?? Club.okText),
       ),
     ),
+  );
+}
+
+/// زر ليموني بارتفاع صغير جوه الكروت.
+class ClubSmallButton extends StatelessWidget {
+  const ClubSmallButton({super.key, required this.label, required this.onPressed, this.icon});
+
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 46,
+    child: FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: Club.lime,
+        foregroundColor: Club.ink,
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        textStyle: ClubText.bodyBold,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (icon != null) ...[Icon(icon, size: 18), const SizedBox(width: 6)],
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label))),
+        ],
+      ),
+    ),
+  );
+}
+
+/// خطوات الحالة: دوائر بينها خط، واللي تمّ ليموني ([done] = آخر خطوة تمّت).
+class ClubSteps extends StatelessWidget {
+  const ClubSteps({super.key, required this.icons, required this.labels, required this.done});
+
+  final List<IconData> icons;
+  final List<String> labels;
+  final int done;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Row(
+        children: [
+          for (final (i, icon) in icons.indexed) ...[
+            if (i > 0)
+              Expanded(child: Container(height: 4, color: i <= done ? Club.lime : Club.line)),
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(color: i <= done ? Club.lime : Club.surfaceAlt, shape: BoxShape.circle),
+              child: Icon(icon, size: 17, color: i <= done ? Club.ink : Club.muted),
+            ),
+          ],
+        ],
+      ),
+      const SizedBox(height: 4),
+      Row(
+        children: [
+          for (final (i, label) in labels.indexed)
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: i == 0
+                    ? TextAlign.start
+                    : i == labels.length - 1
+                    ? TextAlign.end
+                    : TextAlign.center,
+                style: ClubText.small.copyWith(
+                  color: i <= done ? Club.text : Club.muted,
+                  fontWeight: i <= done ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
+        ],
+      ),
+    ],
   );
 }
 

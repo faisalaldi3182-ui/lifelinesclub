@@ -7,119 +7,171 @@ import '../core/contact_info.dart';
 import '../screens/customer/my_invoices_screen.dart';
 import '../services/wash_discovery_service.dart';
 import '../widgets/guest_gate.dart';
+import 'club_add.dart';
+import 'club_booking.dart';
 import 'club_card.dart';
 import 'club_cart.dart';
 import 'club_data.dart';
+import 'club_fly.dart';
+import 'club_items.dart';
 import 'club_theme.dart';
 import 'club_widgets.dart';
 
-/// طلباتي: المنتجات اللي العميل اشتراها — المركز بيتواصل معاه للاستلام أو
-/// التوصيل (اتبعت ← تواصل ← اتسلّم).
+/// طلباتي: المواعيد والمنتجات في مكان واحد (الجارية أول، وبعدها السابقة).
+/// المنتجات: المركز بيتواصل مع العميل للاستلام أو التوصيل.
 class ClubOrders extends StatefulWidget {
-  const ClubOrders({super.key, this.service = const ProductOrderService()});
+  const ClubOrders({
+    super.key,
+    this.service = const ProductOrderService(),
+    this.appointments = const AppointmentService(),
+  });
 
   final ProductOrderService service;
+  final AppointmentService appointments;
 
   @override
   State<ClubOrders> createState() => _ClubOrdersState();
 }
 
 class _ClubOrdersState extends State<ClubOrders> {
+  /// 0 الكل، 1 مواعيد، 2 منتجات.
   int _tab = 0;
   Stream<List<ProductOrder>>? _orders;
+  Stream<List<ClubAppointment>>? _appts;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_orders == null && !ClubScope.read(context).isGuest) _orders = widget.service.watchMine();
+    if (_orders == null && !ClubScope.read(context).isGuest) _subscribe();
+  }
+
+  void _subscribe() {
+    _orders = widget.service.watchMine();
+    _appts = widget.appointments.watchMine();
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder<List<ProductOrder>>(
+    stream: _orders,
+    builder: (context, orders) => StreamBuilder<List<ClubAppointment>>(
+      stream: _appts,
+      builder: (context, appts) => _page(context, orders, appts),
+    ),
+  );
+
+  Widget _page(
+    BuildContext context,
+    AsyncSnapshot<List<ProductOrder>> orderSnap,
+    AsyncSnapshot<List<ClubAppointment>> apptSnap,
+  ) {
     final data = ClubScope.of(context);
-    return StreamBuilder<List<ProductOrder>>(
-      stream: _orders,
-      builder: (context, snap) {
-        final orders = snap.data ?? const <ProductOrder>[];
-        final open = [
-          for (final o in orders)
-            if (o.step < 2) o,
-        ];
-        final done = [
-          for (final o in orders)
-            if (o.step == 2) o,
-        ];
-        final list = _tab == 0 ? open : done;
-        return CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: ClubCurvedHeader(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('club.ordersTitle'.tr(), style: ClubText.h1.copyWith(color: Colors.white)),
-                    if (!data.isGuest) ...[
-                      const SizedBox(height: 16),
-                      ClubSegmented(
-                        labels: [
-                          'club.openN'.tr(namedArgs: {'n': '${open.length}'}),
-                          'club.doneN'.tr(namedArgs: {'n': '${done.length}'}),
-                        ],
-                        index: _tab,
-                        onChanged: (i) => setState(() => _tab = i),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+    final now = DateTime.now();
+    final orders = _tab == 1 ? const <ProductOrder>[] : orderSnap.data ?? const <ProductOrder>[];
+    final appts = _tab == 2 ? const <ClubAppointment>[] : apptSnap.data ?? const <ClubAppointment>[];
+    final upcoming = [
+      for (final a in appts)
+        if (a.isUpcoming(now)) a,
+    ]..sort((a, b) => a.startsAt!.compareTo(b.startsAt!));
+    final current = <Widget>[
+      for (final a in upcoming) ClubAppointmentCard(appointment: a, service: widget.appointments),
+      for (final o in orders)
+        if (o.step < 2) _OrderTile(order: o),
+    ];
+    final past = <(DateTime, Widget)>[
+      for (final a in appts)
+        if (!a.isUpcoming(now))
+          (a.startsAt ?? DateTime(2000), ClubAppointmentCard(appointment: a, service: widget.appointments)),
+      for (final o in orders)
+        if (o.step == 2) (o.completedAt ?? o.paidAt ?? DateTime(2000), _OrderTile(order: o)),
+    ]..sort((a, b) => b.$1.compareTo(a.$1));
+    final snaps = [if (_tab != 1) orderSnap, if (_tab != 2) apptSnap];
+    final waiting = snaps.any((s) => !s.hasData && !s.hasError);
+    final failed = snaps.any((s) => s.hasError && !s.hasData);
+    final empty = current.isEmpty && past.isEmpty;
+
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: ClubCurvedHeader(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('club.navOrders'.tr(), style: ClubText.h1.copyWith(color: Colors.white)),
+                if (!data.isGuest) ...[
+                  const SizedBox(height: 16),
+                  ClubSegmented(
+                    labels: ['club.all'.tr(), 'club.apptsTab'.tr(), 'club.products'.tr()],
+                    index: _tab,
+                    onChanged: (i) => setState(() => _tab = i),
+                  ),
+                ],
+              ],
             ),
-            if (data.isGuest)
-              SliverToBoxAdapter(
-                child: ClubEmpty(
-                  icon: Icons.shopping_bag_outlined,
-                  title: 'club.guestOrdersTitle'.tr(),
-                  action: 'club.signIn'.tr(),
-                  onAction: () => ensureSignedIn(context),
-                ),
-              )
-            else if (!snap.hasData && !snap.hasError)
-              const SliverToBoxAdapter(
-                child: Padding(padding: EdgeInsets.all(60), child: Center(child: CircularProgressIndicator())),
-              )
-            else if (list.isEmpty)
-              SliverToBoxAdapter(
-                child: ClubEmpty(
-                  icon: Icons.shopping_bag_outlined,
-                  title: _tab == 0 ? 'club.noOpenOrders'.tr() : 'club.noDoneOrders'.tr(),
-                  body: _tab == 0 ? 'club.noOpenOrdersBody'.tr() : null,
-                ),
-              )
-            else
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(Club.gutter, 18, Club.gutter, 12),
-                sliver: SliverList.list(
-                  children: [
-                    for (final o in list) ...[
-                      _OrderTile(order: o),
-                      const SizedBox(height: 12),
-                    ],
-                  ],
-                ),
-              ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(32, 4, 32, 24),
-                child: Text(
-                  'club.ordersNote'.tr(),
-                  textAlign: TextAlign.center,
-                  style: ClubText.small.copyWith(height: 1.7),
-                ),
-              ),
+          ),
+        ),
+        if (data.isGuest)
+          SliverToBoxAdapter(
+            child: ClubEmpty(
+              icon: Icons.shopping_bag_outlined,
+              title: 'club.guestOrdersTitle'.tr(),
+              action: 'club.signIn'.tr(),
+              onAction: () => ensureSignedIn(context),
             ),
-          ],
-        );
-      },
+          )
+        else if (empty && waiting)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(60),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          )
+        else if (empty && failed)
+          SliverToBoxAdapter(
+            child: ClubEmpty(
+              icon: Icons.wifi_off_rounded,
+              title: 'club.ordersFailed'.tr(),
+              action: 'club.retry'.tr(),
+              onAction: () => setState(_subscribe),
+            ),
+          )
+        else if (empty)
+          SliverToBoxAdapter(
+            child: ClubEmpty(
+              icon: _tab == 1 ? Icons.event_outlined : Icons.shopping_bag_outlined,
+              title: _tab == 1 ? 'club.noAppointments'.tr() : 'club.noOrdersYet'.tr(),
+              body: switch (_tab) {
+                1 => 'club.noAppointmentsBody'.tr(),
+                2 => 'club.noOpenOrdersBody'.tr(),
+                _ => 'club.noOrdersYetBody'.tr(),
+              },
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(Club.gutter, 16, Club.gutter, 24),
+            sliver: SliverList.list(
+              children: [
+                // مصدر واحد تعطّل: نعرض الموجود وننبّه
+                if (failed) ...[
+                  Text('club.ordersPartial'.tr(), style: ClubText.small.copyWith(color: Club.warnText)),
+                  const SizedBox(height: 10),
+                ],
+                if (current.isNotEmpty) ...[
+                  Text('club.ordersNow'.tr(), style: ClubText.section),
+                  const SizedBox(height: 10),
+                  for (final w in current) ...[w, const SizedBox(height: 12)],
+                ],
+                if (past.isNotEmpty) ...[
+                  if (current.isNotEmpty) const SizedBox(height: 6),
+                  Text('club.ordersPast'.tr(), style: ClubText.section),
+                  const SizedBox(height: 10),
+                  for (final (_, w) in past) ...[w, const SizedBox(height: 12)],
+                ],
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -131,40 +183,38 @@ class _ClubOrdersState extends State<ClubOrders> {
   _ => ('club.orderWaiting'.tr(), Club.warnBg, Club.warnText),
 };
 
-class _OrderTile extends StatelessWidget {
+class _OrderTile extends StatefulWidget {
   const _OrderTile({required this.order});
 
   final ProductOrder order;
 
   @override
+  State<_OrderTile> createState() => _OrderTileState();
+}
+
+class _OrderTileState extends State<_OrderTile> {
+  final _again = GlobalKey();
+
+  @override
   Widget build(BuildContext context) {
     final lang = context.locale.languageCode;
+    final order = widget.order;
     final (label, bg, fg) = _statusLook(order);
+    // العنصر لو لسه يُباع: صورته، و"اطلب مرة ثانية"
+    final listing = ClubScope.of(context).allListings
+        .where((l) => l.wash.wash.id == order.washId && l.package.nameAr == order.name && !l.package.isPackage)
+        .firstOrNull;
+    final canRepeat = order.step == 2 && listing != null && listing.wash.wash.isOpen && !listing.package.soldOut;
     return ClubCard(
-      radius: 22,
-      padding: const EdgeInsets.all(16),
+      border: false,
       onTap: () => clubPush(context, '/club/order', ClubOrderScreen(order: order)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  [
-                    '#${order.id.length > 8 ? order.id.substring(0, 8) : order.id}',
-                    if (order.paidAt != null) DateFormat.MMMd(lang).format(order.paidAt!),
-                  ].join(' • '),
-                  style: ClubText.small,
-                ),
-              ),
-              ClubPill(label, background: bg, color: fg),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              ClubThumb(tone: categoryTone(order.category), imageUrl: order.imageUrl, size: 48),
+              ClubMiniPhoto(listing: listing, category: order.category, imageUrl: order.imageUrl),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -174,9 +224,19 @@ class _OrderTile extends StatelessWidget {
                       order.quantity > 1 ? '${order.name} × ${order.quantity}' : order.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: ClubText.bodyBold,
+                      style: ClubText.bodyBold.copyWith(fontSize: 15),
                     ),
-                    Text(order.washName, style: ClubText.small),
+                    Text(
+                      [
+                        if (order.paidAt != null) DateFormat.MMMd(lang).format(order.paidAt!),
+                        order.washName,
+                      ].join(' • '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ClubText.small.copyWith(fontSize: 13),
+                    ),
+                    const SizedBox(height: 6),
+                    ClubPill(label, background: bg, color: fg),
                   ],
                 ),
               ),
@@ -184,23 +244,33 @@ class _OrderTile extends StatelessWidget {
               ClubPrice(formatPrice(order.amount), style: ClubText.bodyBold),
             ],
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              for (var i = 0; i < 3; i++) ...[
-                if (i > 0) const SizedBox(width: 4),
-                Expanded(
-                  child: Container(
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: order.cancelled ? Club.danger : (i <= order.step ? Club.okDot : Club.line),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ),
-              ],
+          if (order.step < 2) ...[
+            const SizedBox(height: 14),
+            ClubSteps(
+              icons: const [Icons.check_rounded, Icons.call_rounded, Icons.inventory_2_rounded],
+              labels: ['club.orderStepPaid'.tr(), 'club.orderStepContact'.tr(), 'club.orderStepDone'.tr()],
+              done: order.step,
+            ),
+            if (order.cardId.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              ClubSmallButton(
+                label: 'club.pickupCode'.tr(),
+                icon: Icons.qr_code_2_rounded,
+                onPressed: () => clubPush(context, '/club/card', ClubCardScreen(cardId: order.cardId)),
+              ),
             ],
-          ),
+          ] else if (canRepeat) ...[
+            const SizedBox(height: 12),
+            ClubOutlineButton(
+              key: _again,
+              height: 46,
+              label: 'club.buyAgain'.tr(),
+              icon: Icons.refresh_rounded,
+              onPressed: () => clubCanQuickAdd(listing, ClubScope.read(context).primarySize)
+                  ? clubAddToCart(context, listing, from: clubRectOf(_again))
+                  : clubOpenListing(context, listing),
+            ),
+          ],
         ],
       ),
     );
@@ -237,16 +307,16 @@ class ClubOrderScreen extends StatelessWidget {
       if (order.cancelled)
         ('club.orderCancelled'.tr(), time(apiDate(order.raw['refunded_at'])) ?? '', true)
       else ...[
-      (
-        'club.stepContacted'.tr(),
-        order.step >= 1 ? [?time(order.contactedAt), ?how].join(' • ') : 'club.stepContactedHint'.tr(),
-        order.step >= 1,
-      ),
-      (
-        'club.stepCompleted'.tr(),
-        order.step >= 2 ? time(order.completedAt) ?? '' : 'club.stepCompletedHint'.tr(),
-        order.step >= 2,
-      ),
+        (
+          'club.stepContacted'.tr(),
+          order.step >= 1 ? [?time(order.contactedAt), ?how].join(' • ') : 'club.stepContactedHint'.tr(),
+          order.step >= 1,
+        ),
+        (
+          'club.stepCompleted'.tr(),
+          order.step >= 2 ? time(order.completedAt) ?? '' : 'club.stepCompletedHint'.tr(),
+          order.step >= 2,
+        ),
       ],
     ];
     final phone = order.washPhone;
@@ -351,7 +421,13 @@ class ClubOrderScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    ClubLogo(name: order.washName, url: order.washLogoUrl, size: 40, circle: true, tone: categoryTone(order.category)),
+                    ClubLogo(
+                      name: order.washName,
+                      url: order.washLogoUrl,
+                      size: 40,
+                      circle: true,
+                      tone: categoryTone(order.category),
+                    ),
                     const SizedBox(width: 10),
                     Expanded(child: Text(order.washName, style: ClubText.bodyBold)),
                   ],
@@ -365,7 +441,9 @@ class ClubOrderScreen extends StatelessWidget {
                           height: 44,
                           child: FilledButton.icon(
                             onPressed: () => launchUrl(
-                              Uri.parse('https://wa.me/${_whatsAppNumber(phone)}?text=${Uri.encodeComponent('club.whatsappAboutOrder'.tr(namedArgs: {'item': order.name}))}'),
+                              Uri.parse(
+                                'https://wa.me/${_whatsAppNumber(phone)}?text=${Uri.encodeComponent('club.whatsappAboutOrder'.tr(namedArgs: {'item': order.name}))}',
+                              ),
                               mode: LaunchMode.externalApplication,
                             ),
                             style: FilledButton.styleFrom(
@@ -427,9 +505,7 @@ class ClubOrderScreen extends StatelessWidget {
           Center(
             child: TextButton(
               onPressed: () => launchUrl(
-                LifelinesWhatsapp.support.uri(
-                  message: 'club.supportAboutOrder'.tr(namedArgs: {'no': order.id}),
-                ),
+                LifelinesWhatsapp.support.uri(message: 'club.supportAboutOrder'.tr(namedArgs: {'no': order.id})),
                 mode: LaunchMode.externalApplication,
               ),
               style: TextButton.styleFrom(foregroundColor: Club.muted),

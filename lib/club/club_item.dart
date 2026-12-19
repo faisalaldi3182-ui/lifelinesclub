@@ -2,7 +2,7 @@ import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 
 import '../models/car_wash_models.dart';
-
+import '../screens/customer/marketplace_widgets.dart' show discountPercent;
 import 'club_add.dart';
 import 'club_checkout.dart';
 import '../services/wash_discovery_service.dart';
@@ -11,6 +11,7 @@ import '../widgets/guest_gate.dart';
 import 'club_data.dart';
 import 'club_fly.dart';
 import 'club_items.dart';
+import 'club_market.dart';
 import 'club_theme.dart';
 import 'club_widgets.dart';
 
@@ -87,121 +88,120 @@ class _ClubItemScreenState extends State<ClubItemScreen> {
       ...others.where((l) => l.package.serviceCategory == p.serviceCategory),
       ...others.where((l) => l.package.serviceCategory != p.serviceCategory),
     ].take(10).toList();
-    final stock = clubStockPhoto(p);
-    final placeholder = stock != null
-        ? Image.asset(stock, fit: BoxFit.cover)
-        : ColoredBox(
-            color: Club.inkSoft,
-            child: Icon(tone.icon, color: Club.lime, size: 60),
-          );
-    return ClubInkScaffold(
-      sheetPadding: const EdgeInsets.only(top: 24),
-      top: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Row(
-              children: [
-                const ClubBackButton(),
-                Expanded(
-                  child: Text(
-                    center.wash.name,
-                    textAlign: TextAlign.center,
+    final original = clubOriginal(p, price);
+    final off = discountPercent(p);
+    final top = MediaQuery.paddingOf(context).top;
+    // أبيض خفيف: الأزرار تبان فوق صور المنتجات البيضا
+    const button = Color(0xFFEFF1EE);
+    final header = Stack(
+      children: [
+        SizedBox(
+          height: top + 262,
+          width: double.infinity,
+          // المنتج يبان كامل على أبيض، والخدمة تملا المكان
+          child: image.isNotEmpty && !p.isPackage
+              ? ColoredBox(
+                  color: Colors.white,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(40, top + 20, 40, 52),
+                    child: Image.network(
+                      image,
+                      fit: BoxFit.contain,
+                      cacheHeight: 700,
+                      errorBuilder: (_, _, _) => ClubItemPhoto(package: p, stockOnly: true),
+                    ),
+                  ),
+                )
+              : ClubItemPhoto(package: p),
+        ),
+        Positioned(
+          top: top + 70,
+          left: 0,
+          right: 0,
+          child: Center(child: SizedBox(key: _imageKey, width: 120, height: 120)),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, top + 12, 16, 0),
+          child: Row(
+            children: [
+              const ClubBackButton(background: button, iconColor: Club.ink),
+              const Spacer(),
+              ValueListenableBuilder<Set<String>>(
+                valueListenable: V2Favorites.keys,
+                builder: (context, keys, _) {
+                  final fav = keys.contains(V2Favorites.keyOf(center.wash.id, p.id));
+                  return ClubCircleButton(
+                    icon: fav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                    background: button,
+                    iconColor: fav ? Club.heart : Club.ink,
+                    tooltip: 'club.favorite'.tr(),
+                    onTap: () async {
+                      if (!ensureSignedIn(context)) return;
+                      await V2Favorites.toggle(center.wash.id, p.id);
+                    },
+                  );
+                },
+              ),
+              const SizedBox(width: 10),
+              const ClubCartButton(background: button),
+            ],
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.only(top: top + 226),
+          child: ClubSheet(
+            padding: const EdgeInsets.fromLTRB(Club.gutter, 30, Club.gutter, 0),
+            child: SizedBox(
+              width: double.infinity,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    [center.wash.name, if (p.brand.isNotEmpty) p.brand].join(' • '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ClubText.body.copyWith(color: Club.onInkDim),
+                    style: ClubText.small.copyWith(fontSize: 13),
                   ),
-                ),
-                const ClubCartButton(),
-                const SizedBox(width: 10),
-                ValueListenableBuilder<Set<String>>(
-                  valueListenable: V2Favorites.keys,
-                  builder: (context, keys, _) {
-                    final fav = keys.contains(V2Favorites.keyOf(center.wash.id, p.id));
-                    return ClubCircleButton(
-                      icon: fav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                      iconColor: fav ? Club.heart : Club.text,
-                      tooltip: 'club.favorite'.tr(),
-                      onTap: () async {
-                        if (!ensureSignedIn(context)) return;
-                        await V2Favorites.toggle(center.wash.id, p.id);
-                      },
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(Club.gutter, 16, Club.gutter, 18),
-            child: Row(
-              children: [
-                SizedBox(
-                  key: _imageKey,
-                  width: 124,
-                  height: 124,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    child: image.isEmpty
-                        ? placeholder
-                        : ColoredBox(
-                            color: Colors.white,
-                            child: Image.network(
-                              image,
-                              fit: BoxFit.contain,
-                              cacheHeight: 400,
-                              errorBuilder: (_, _, _) => placeholder,
-                            ),
-                          ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        p.name(lang),
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: ClubText.h1.copyWith(fontSize: 20, color: Colors.white, height: 1.35),
-                      ),
-                      if (p.brand.isNotEmpty)
-                        Text(p.brand, style: ClubText.small.copyWith(fontSize: 13, color: Club.onInkDim)),
-                      const SizedBox(height: 6),
-                      if (price != null)
-                        Wrap(
-                          spacing: 10,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            ClubPrice(formatPrice(price.price), style: ClubText.h1.copyWith(fontSize: 24, color: Club.lime)),
-                            if (clubOriginal(p, price) case final o?)
-                              Text(
-                                '$o ${'club.sar'.tr()}',
-                                style: ClubText.small.copyWith(
-                                  color: Club.onInkDim,
-                                  decoration: TextDecoration.lineThrough,
-                                  decorationColor: Club.onInkDim,
-                                ),
-                              ),
-                          ],
-                        ),
-                      if (p.stockLeft case final n?)
+                  Text(p.name(lang), style: ClubText.h1.copyWith(fontSize: 22, height: 1.4)),
+                  if (price != null) ...[
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
                         Text(
-                          'club.stockLeft'.tr(namedArgs: {'n': '$n'}),
-                          style: ClubText.small.copyWith(color: const Color(0xFFF2C26B)),
+                          '${formatPrice(price.price)} ${'club.sar'.tr()}',
+                          style: ClubText.h1.copyWith(fontSize: 22),
                         ),
-                    ],
-                  ),
-                ),
-              ],
+                        if (original != null)
+                          Text(
+                            '$original ${'club.sar'.tr()}',
+                            style: ClubText.small.copyWith(fontSize: 14, decoration: TextDecoration.lineThrough),
+                          ),
+                        if (original != null && off != null) ClubOffTag(off, exact: true),
+                      ],
+                    ),
+                  ],
+                  if (p.stockLeft case final n?)
+                    Text(
+                      'club.stockLeft'.tr(namedArgs: {'n': '$n'}),
+                      style: ClubText.small.copyWith(color: Club.warnText, fontWeight: FontWeight.w700),
+                    ),
+                  const SizedBox(height: 6),
+                ],
+              ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
+    );
+    return Scaffold(
+      backgroundColor: Club.surface,
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
+          header,
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Club.gutter),
             child: Column(
@@ -213,24 +213,7 @@ class _ClubItemScreenState extends State<ClubItemScreen> {
                   const SizedBox(height: 16),
                   Text('club.carSize'.tr(), style: ClubText.bodyBold),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final sp in p.prices)
-                        ChoiceChip(
-                          label: Text('${sp.size.labelKey.tr()} • ${formatPrice(sp.price)}'),
-                          selected: sp.size == price?.size,
-                          onSelected: (_) => setState(() => _price = sp),
-                          selectedColor: Club.okBg,
-                          backgroundColor: Club.surface,
-                          side: BorderSide(color: sp.size == price?.size ? Club.strong : Club.line, width: 1.5),
-                          labelStyle: ClubText.body.copyWith(fontSize: 13),
-                          showCheckmark: false,
-                          shape: const StadiumBorder(),
-                        ),
-                    ],
-                  ),
+                  _SizeTiles(prices: p.prices, selected: price?.size, onSelected: (sp) => setState(() => _price = sp)),
                 ],
                 if (p.includes.isNotEmpty) ...[
                   const SizedBox(height: 16),
@@ -341,33 +324,100 @@ class _ClubItemScreenState extends State<ClubItemScreen> {
           ],
         ],
       ),
-      bottom: Row(
-        children: [
-          Expanded(
-            flex: 3,
-            child: ClubPrimaryButton(
-              label: p.soldOut
-                  ? 'club.soldOut'.tr()
-                  : p.isPackage
-                  ? 'club.buyPackage'.tr()
-                  : 'club.buyProduct'.tr(),
-              onPressed: canBuy ? _buyNow : null,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            flex: 2,
-            child: Semantics(
-              label: 'club.addToCart'.tr(),
-              child: ClubOutlineButton(
-                label: 'club.toCart'.tr(),
-                icon: Icons.add_shopping_cart_rounded,
-                height: Club.buttonHeight,
-                onPressed: canBuy ? _addToCart : null,
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: Club.surface,
+          border: Border(top: BorderSide(color: Club.line)),
+        ),
+        padding: EdgeInsets.fromLTRB(20, 10, 20, 16 + MediaQuery.paddingOf(context).bottom),
+        child: Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: ClubPrimaryButton(
+                label: p.soldOut
+                    ? 'club.soldOut'.tr()
+                    : total == null
+                    ? 'club.buyProduct'.tr()
+                    : 'club.buyFor'.tr(namedArgs: {'amount': formatPrice(total)}),
+                onPressed: canBuy ? _buyNow : null,
               ),
             ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: Semantics(
+                label: 'club.addToCart'.tr(),
+                child: ClubOutlineButton(
+                  label: 'club.toCart'.tr(),
+                  icon: Icons.add_shopping_cart_rounded,
+                  height: Club.buttonHeight,
+                  onPressed: canBuy ? _addToCart : null,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// أحجام السيارة: مربع لكل حجم بسعره.
+class _SizeTiles extends StatelessWidget {
+  const _SizeTiles({required this.prices, required this.selected, required this.onSelected});
+
+  final List<SizePrice> prices;
+  final VehicleSize? selected;
+  final ValueChanged<SizePrice> onSelected;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      const gap = 8.0;
+      final cols = prices.length >= 3 ? 3 : prices.length;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [for (final sp in prices) _tile(sp, (c.maxWidth - gap * (cols - 1)) / cols)],
+      );
+    },
+  );
+
+  Widget _tile(SizePrice sp, double width) {
+    final on = sp.size == selected;
+    return Semantics(
+      button: true,
+      selected: on,
+      child: Material(
+        color: on ? Club.okBg : Club.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Club.radius),
+          side: BorderSide(color: on ? Club.strong : Club.line, width: 1.5),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => onSelected(sp),
+          child: Container(
+            width: width,
+            constraints: const BoxConstraints(minHeight: 62),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  sp.size.labelKey.tr(),
+                  textAlign: TextAlign.center,
+                  style: ClubText.bodyBold.copyWith(height: 1.35),
+                ),
+                Text(
+                  '${formatPrice(sp.price)} ${'club.sar'.tr()}',
+                  style: ClubText.small.copyWith(fontSize: 13, height: 1.35),
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }

@@ -1,14 +1,14 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lifeliensclub/club/club_booking.dart';
 import 'package:lifeliensclub/club/club_cart.dart';
 import 'package:lifeliensclub/club/club_data.dart';
-import 'package:lifeliensclub/club/club_home_parts.dart';
 import 'package:lifeliensclub/club/club_items.dart';
+import 'package:lifeliensclub/club/club_market.dart';
 import 'package:lifeliensclub/club/club_shell.dart';
 import 'package:lifeliensclub/core/guest_session.dart';
 import 'package:lifeliensclub/models/car_wash_models.dart';
+import 'package:lifeliensclub/models/wash_card.dart';
 import 'package:lifeliensclub/services/wash_discovery_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,6 +18,7 @@ import 'test_localization_helper.dart';
 
 const _preview = bool.fromEnvironment('PREVIEW');
 const _dark = bool.fromEnvironment('DARK');
+const _scale = int.fromEnvironment('SCALE', defaultValue: 100);
 const _lang = String.fromEnvironment('LANG', defaultValue: 'ar');
 
 WashPackage _package(String wash, String id, String name, double price, {double? original, String cat = 'wash', int sizes = 1}) =>
@@ -44,7 +45,27 @@ WashPackage _package(String wash, String id, String name, double price, {double?
       ],
     );
 
-/// الرئيسية الجديدة من غير بنرات من اللوحة: البانر التلقائي، العرض، وأزرار الكروت.
+WashCard _card(String name, {required int left}) => WashCard(
+  id: 'card_$name',
+  washId: 'w1',
+  washName: 'مغسلة الاتحاد',
+  washLogoUrl: '',
+  packageNameAr: name,
+  packageNameEn: name,
+  size: null,
+  plate: null,
+  washesTotal: 5,
+  washesRemaining: left,
+  branchScope: BranchScope.all,
+  branchName: null,
+  purchasedAt: DateTime.now(),
+  expiresAt: DateTime.now().add(const Duration(days: 18)),
+  rawStatus: 'active',
+  qrToken: 't',
+  shortCode: 'K7QM3XPA',
+);
+
+/// الرئيسية والقسم والمركز: البوسترات، "اطلب مرة ثانية"، الباقة العايمة، وشريط السلة.
 void main() {
   late ClubData data;
 
@@ -67,6 +88,7 @@ void main() {
         status: WashStatus.approved,
         isOpen: true,
         ratingAvg: rating,
+        ratingCount: rating == null ? 0 : 126,
         bookingEnabled: booking,
       ),
       branches: [
@@ -99,68 +121,83 @@ void main() {
       ],
       position: null,
     );
+    data.cards = [_card('غسيل خارجي بالرغوة', left: 3), _card('باقة ما عادت موجودة', left: 0)];
   });
 
-  testWidgets('hero, offer, filter and card actions', (tester) async {
+  Future<void> shot(WidgetTester tester, String name) async {
+    if (!_preview) return;
+    await tester.runAsync(() async {
+      for (final e in find.byType(Image).evaluate()) {
+        final image = (e.widget as Image).image;
+        if (image is AssetImage) await precacheImage(image, e);
+      }
+    });
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('out/new_${name}_$_lang${_dark ? '_dark' : ''}${_scale == 100 ? '' : '_$_scale'}.png'),
+    );
+  }
+
+  testWidgets('home, category, center and cart bar', (tester) async {
     tester.view.physicalSize = const Size(390, 1500);
     tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = _scale / 100;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     addTearDown(tester.view.reset);
     await pumpLocalized(
       tester,
       ClubShell(userName: 'ahmed', profileTab: const SizedBox(), data: data),
       locale: _lang == 'en' ? const Locale('en', 'US') : const Locale('ar', 'SA'),
     );
-    if (_preview) {
-      await tester.runAsync(() async {
-        for (final e in find.byType(Image).evaluate()) {
-          final image = (e.widget as Image).image;
-          if (image is AssetImage) await precacheImage(image, e);
-        }
-      });
-      await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('out/home_$_lang${_dark ? '_dark' : ''}.png'),
-      );
-    }
+    await shot(tester, '1_home');
     if (_lang == 'en') return;
 
-    // البانر = أرخص باقة غسيل، والشريط = أكبر خصم
-    expect(find.descendant(of: find.byType(ClubHero), matching: find.text('غسيل خارجي بالرغوة')), findsOneWidget);
-    expect(find.descendant(of: find.byType(ClubOfferStrip), matching: find.textContaining('خصم 29%')), findsOneWidget);
-    expect(find.text('خدمات قريبة منك'), findsOneWidget);
+    // بوستر الغسيل = أكبر خصم حقيقي، و"اطلب مرة ثانية" من مشترياته المتاحة بس
+    expect(find.descendant(of: find.byType(ClubPoster), matching: find.text('خصم 29%')), findsWidgets);
+    expect(find.text('اطلب مرة ثانية'), findsOneWidget);
+    expect(clubBuyAgain(data).map((l) => l.package.id), ['p1']);
+    expect(find.descendant(of: find.byType(ClubPackageBar), matching: find.text('متبقي 3 من 5')), findsOneWidget);
+    expect(find.byType(ClubCenterCard), findsWidgets);
 
-    Finder card(String name) =>
-        find.ancestor(of: find.text(name), matching: find.byType(ClubHomeCard)).first;
-    Finder button(String name) => find.descendant(of: card(name), matching: find.byType(FilledButton));
-
-    // باقة بسعر واحد: نافذة الدفع على طول
-    await tester.tap(button('غسيل خارجي بالرغوة'));
-    await tester.pumpAndSettle();
-    expect(find.text('إتمام الشراء'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.close_rounded));
+    tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
 
-    // باقة بأكثر من حجم: صفحة الباقة يختار الحجم
-    await tester.tap(button('تنظيف داخلي'));
+    // القسم: مراكزه، وفلتر العروض
+    await tester.tap(find.descendant(of: find.byType(ClubCategoryCircles), matching: find.text('غسيل')));
     await tester.pumpAndSettle();
-    expect(find.text('حجم السيارة'), findsOneWidget);
-    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    expect(find.byType(ClubCenterStrip), findsWidgets);
+    await shot(tester, '2_category');
+    expect(find.widgetWithText(ClubCenterStrip, 'مغسلة الاتحاد'), findsOneWidget);
+    await tester.ensureVisible(find.text('عليها عروض'));
+    await tester.tap(find.text('عليها عروض'));
     await tester.pumpAndSettle();
-    expect(find.byType(ClubBookingScreen), findsNothing);
-    expect(ClubCart.items.value, isEmpty);
+    expect(find.widgetWithText(ClubCenterStrip, 'مغسلة الاتحاد'), findsNothing);
+    expect(find.widgetWithText(ClubCenterStrip, 'لمعة'), findsOneWidget);
+    await tester.drag(find.byType(CustomScrollView).last, const Offset(0, 600));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('خدمات ومنتجات'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ClubProductCard), findsWidgets);
+    await tester.tap(find.text('مراكز'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('الأقرب'));
+    await tester.tap(find.text('الأقرب'));
+    await tester.pumpAndSettle();
 
-    // الحجز يظهر للمركز اللي مفعّله بس
-    expect(find.descendant(of: button('غسيل خارجي بالرغوة'), matching: find.text('اشترِ')), findsOneWidget);
-    await tester.drag(find.ancestor(of: find.text('تنظيف داخلي'), matching: find.byType(ListView)).first, const Offset(200, 0));
+    // المركز: + يضيف والشريط يطلع بالمبلغ
+    await tester.tap(find.widgetWithText(ClubCenterStrip, 'مغسلة الاتحاد'));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: button('تلميع خارجي'), matching: find.text('احجز')), findsOneWidget);
-
-    // الفلتر: الزيوت بس
-    await tester.tap(find.descendant(of: find.byType(ClubCategoryChips), matching: find.text('زيوت')));
+    expect(find.byType(ClubMenuRow), findsNWidgets(2));
+    expect(find.text('شوف السلة'), findsNothing);
+    final row = find.widgetWithText(ClubMenuRow, 'غسيل خارجي بالرغوة');
+    await tester.tap(find.descendant(of: row, matching: find.byIcon(Icons.add_rounded)));
     await tester.pumpAndSettle();
-    expect(find.ancestor(of: find.text('تنظيف داخلي'), matching: find.byType(ClubHomeCard)), findsNothing);
-    expect(find.byType(ClubHomeCard), findsWidgets);
-    expect(find.descendant(of: find.byType(ClubCenterRow), matching: find.text('لمعة')), findsNothing);
+    expect(ClubCart.items.value.single.packageId, 'p1');
+    expect(find.descendant(of: find.byType(ClubCartBar), matching: find.text('25 ر.س')), findsOneWidget);
+    await shot(tester, '3_center');
+    ClubCart.clear();
+    tester.state<NavigatorState>(find.byType(Navigator).first).popUntil((r) => r.isFirst);
+    await tester.pumpAndSettle();
   });
 }

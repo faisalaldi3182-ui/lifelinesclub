@@ -10,7 +10,6 @@ import 'package:lifeliensclub/club/club_data.dart';
 import 'package:lifeliensclub/club/club_item.dart';
 import 'package:lifeliensclub/club/club_items.dart';
 import 'package:lifeliensclub/club/club_theme.dart';
-import 'package:lifeliensclub/club/club_widgets.dart';
 import 'package:lifeliensclub/services/wash_discovery_service.dart';
 import 'package:lifeliensclub/core/guest_session.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -83,13 +82,12 @@ void main() {
       locale: const Locale('ar', 'SA'),
     );
 
-    // السلة الفاضية: الورقة بعرض الشاشة كله وفيها مقترحات
+    // السلة الفاضية وفيها مقترحات
     final fake = _FakeCheckout();
     addTearDown(fake.status.close);
     clubPush(home, '/club/cart', ClubCartScreen(service: fake));
     await tester.pumpAndSettle();
     expect(find.text('سلتك فاضية'), findsOneWidget);
-    expect(tester.getSize(find.byType(ClubSheet)).width, 390);
     expect(find.byType(ClubListingRail), findsOneWidget);
     await shot(tester, '1_cart_empty');
     Navigator.of(home).pop();

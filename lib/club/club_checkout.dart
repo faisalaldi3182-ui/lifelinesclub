@@ -159,59 +159,69 @@ class _ClubCartScreenState extends State<ClubCartScreen> with _PayFlow {
           groups.putIfAbsent(item.washId, () => []).add((i, item));
         }
         final waiting = _session != null;
+        Widget g(Widget w) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Club.gutter),
+          child: w,
+        );
 
-        return ClubInkScaffold(
-          sheetPadding: items.isEmpty ? const EdgeInsets.only(top: 20) : const EdgeInsets.fromLTRB(20, 30, 20, 0),
-          top: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 22),
-            child: Row(
-              children: [
-                const ClubBackButton(),
-                Expanded(
-                  child: Text(
-                    'club.cartTitle'.tr(),
-                    textAlign: TextAlign.center,
-                    style: ClubText.title.copyWith(color: Colors.white),
-                  ),
-                ),
-                const SizedBox(width: 44),
-              ],
-            ),
-          ),
+        // التوفير من الأسعار قبل الخصم في الكتالوج، ومشتريات تكمّل من نفس المراكز
+        final listings = ClubScope.of(context).allListings;
+        PackageListing? listingOf(CartItem i) =>
+            listings.where((l) => l.wash.wash.id == i.washId && l.package.id == i.packageId).firstOrNull;
+        final saved = items.fold<double>(0, (sum, i) {
+          final original = listingOf(i)?.package.originalPrice;
+          return original == null || original <= i.unitPrice ? sum : sum + (original - i.unitPrice) * i.quantity;
+        });
+        final extras = [
+          for (final l in listings)
+            if (groups.containsKey(l.wash.wash.id) && l.wash.wash.isOpen && !l.package.soldOut)
+              if (!items.any((i) => i.washId == l.wash.wash.id && i.packageId == l.package.id)) l,
+        ].take(8).toList();
+
+        return _CartScaffold(
           body: items.isEmpty
               ? const _EmptyCart()
               : ListView(
-                  padding: const EdgeInsets.only(bottom: 20),
+                  padding: const EdgeInsets.fromLTRB(0, 12, 0, 20),
                   children: [
                     for (final entry in groups.entries) ...[
                       _CenterGroup(
+                        listingOf: listingOf,
                         items: entry.value,
                         lang: lang,
                         method: _method,
                         errorIndex: _errorIndex,
                         locked: waiting,
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
                     ],
-                    Text('club.payMethod'.tr(), style: ClubText.bodyBold),
+                    const SizedBox(height: 4),
+                    g(Text('club.payMethod'.tr(), style: ClubText.section)),
                     const SizedBox(height: 8),
-                    _MethodList(
-                      selected: _method,
-                      installment: installment,
-                      enabled: !waiting && !_busy,
-                      onChanged: (m) => setState(() => _method = m),
+                    g(
+                      _MethodList(
+                        selected: _method,
+                        installment: installment,
+                        enabled: !waiting && !_busy,
+                        onChanged: (m) => setState(() => _method = m),
+                      ),
                     ),
                     if (!installment && items.isNotEmpty) ...[
                       const SizedBox(height: 6),
-                      Text('club.installmentUnavailable'.tr(), style: ClubText.small),
+                      g(Text('club.installmentUnavailable'.tr(), style: ClubText.small)),
                     ],
                     if (_error != null) ...[
                       const SizedBox(height: 14),
                       Container(
+                        margin: const EdgeInsets.symmetric(horizontal: Club.gutter),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(color: Club.dangerBg, borderRadius: BorderRadius.circular(14)),
                         child: Text(_error!, style: ClubText.small.copyWith(color: Club.danger, fontSize: 13)),
                       ),
+                    ],
+                    if (extras.isNotEmpty && !waiting) ...[
+                      const SizedBox(height: 22),
+                      ClubListingRail(title: 'club.completeOrder'.tr(), items: extras, showCenter: groups.length > 1),
                     ],
                   ],
                 ),
@@ -220,10 +230,29 @@ class _ClubCartScreenState extends State<ClubCartScreen> with _PayFlow {
               : Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (saved > 0 && !_isInstallment(_method)) ...[
+                      Row(
+                        children: [
+                          Icon(Icons.local_offer_outlined, size: 17, color: Club.okText),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'club.savedInOrder'.tr(namedArgs: {'amount': formatPrice(saved)}),
+                              style: ClubText.small.copyWith(
+                                fontSize: 13,
+                                color: Club.okText,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                    ],
                     Row(
                       children: [
                         Expanded(child: Text('club.totalWithVat'.tr(), style: ClubText.small.copyWith(fontSize: 13))),
-                        ClubPrice(formatPrice(total), style: ClubText.title),
+                        ClubPrice(formatPrice(total), style: ClubText.h1.copyWith(fontSize: 21)),
                       ],
                     ),
                     const SizedBox(height: 10),
@@ -232,7 +261,9 @@ class _ClubCartScreenState extends State<ClubCartScreen> with _PayFlow {
                         children: [
                           const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
                           const SizedBox(width: 10),
-                          Expanded(child: Text('club.waitingPayment'.tr(), style: ClubText.small.copyWith(fontSize: 13))),
+                          Expanded(
+                            child: Text('club.waitingPayment'.tr(), style: ClubText.small.copyWith(fontSize: 13)),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 10),
@@ -253,8 +284,54 @@ class _ClubCartScreenState extends State<ClubCartScreen> with _PayFlow {
   }
 }
 
+/// رأس منحني، محتوى على خلفية الشاشة، وشريط الدفع ثابت تحت.
+class _CartScaffold extends StatelessWidget {
+  const _CartScaffold({required this.body, this.bottom});
+
+  final Widget body;
+  final Widget? bottom;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Club.bg,
+    body: Column(
+      children: [
+        ClubCurvedHeader(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 34),
+          child: Row(
+            children: [
+              const ClubBackButton(),
+              Expanded(
+                child: Text(
+                  'club.cartTitle'.tr(),
+                  textAlign: TextAlign.center,
+                  style: ClubText.title.copyWith(color: Colors.white),
+                ),
+              ),
+              const SizedBox(width: 44),
+            ],
+          ),
+        ),
+        Expanded(
+          child: MediaQuery.removePadding(context: context, removeTop: true, child: body),
+        ),
+        if (bottom != null)
+          Container(
+            decoration: BoxDecoration(
+              color: Club.surface,
+              border: Border(top: BorderSide(color: Club.line)),
+            ),
+            padding: EdgeInsets.fromLTRB(20, 12, 20, 14 + MediaQuery.paddingOf(context).bottom),
+            child: bottom,
+          ),
+      ],
+    ),
+  );
+}
+
 class _CenterGroup extends StatelessWidget {
   const _CenterGroup({
+    required this.listingOf,
     required this.items,
     required this.lang,
     required this.method,
@@ -262,6 +339,7 @@ class _CenterGroup extends StatelessWidget {
     required this.locked,
   });
 
+  final PackageListing? Function(CartItem) listingOf;
   final List<(int, CartItem)> items;
   final String lang;
   final String method;
@@ -273,78 +351,83 @@ class _CenterGroup extends StatelessWidget {
     final first = items.first.$2;
     final hasProducts = items.any((e) => !e.$2.isPackage);
     final hasPackages = items.any((e) => e.$2.isPackage);
-    final sub = [
-      if (hasPackages) 'club.groupPackages'.tr(),
-      if (hasProducts) 'club.groupProducts'.tr(),
-    ].join(' • ');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            ClubLogo(name: first.washName, url: first.washLogoUrl, size: 34, circle: true),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final sub = [if (hasPackages) 'club.groupPackages'.tr(), if (hasProducts) 'club.groupProducts'.tr()].join(' • ');
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: Club.gutter),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+      decoration: BoxDecoration(color: Club.surface, borderRadius: BorderRadius.circular(Club.radius)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              ClubLogo(name: first.washName, url: first.washLogoUrl, size: 38, circle: true),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(first.washName, style: ClubText.bodyBold.copyWith(fontSize: 15)),
+                    Text(sub, style: ClubText.small),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final (index, item) in items) ...[
+            Container(
+              padding: EdgeInsets.symmetric(vertical: 12, horizontal: index == errorIndex ? 10 : 0),
+              margin: EdgeInsets.only(bottom: index == errorIndex ? 10 : 0),
+              decoration: index == errorIndex
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Club.danger, width: 1.5),
+                    )
+                  : BoxDecoration(
+                      border: Border(top: BorderSide(color: Club.line)),
+                    ),
+              child: Row(
                 children: [
-                  Text(first.washName, style: ClubText.bodyBold.copyWith(fontSize: 15)),
-                  Text(sub, style: ClubText.small),
+                  ClubMiniPhoto(listing: listingOf(item), category: item.category, imageUrl: item.imageUrl),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item.name(lang), maxLines: 2, overflow: TextOverflow.ellipsis, style: ClubText.bodyBold),
+                        const SizedBox(height: 4),
+                        if (item.isPackage)
+                          Text(item.size.labelKey.tr(), style: ClubText.small)
+                        else
+                          _MiniStepper(
+                            value: item.quantity,
+                            max: item.maxQuantity,
+                            enabled: !locked,
+                            onChanged: (q) => ClubCart.setQuantity(item.key, q),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      ClubPrice(formatPrice(item.priceFor(method)), style: ClubText.bodyBold),
+                      if (!locked)
+                        IconButton(
+                          tooltip: 'club.remove'.tr(),
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(Icons.delete_outline_rounded, color: Club.muted, size: 20),
+                          onPressed: () => ClubCart.remove(item.key),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 8),
-        for (final (index, item) in items) ...[
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Club.bg,
-              borderRadius: BorderRadius.circular(18),
-              border: index == errorIndex ? Border.all(color: Club.danger, width: 1.5) : null,
-            ),
-            child: Row(
-              children: [
-                ClubThumb(tone: categoryTone(item.category), imageUrl: item.imageUrl, size: 50),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(item.name(lang), maxLines: 2, overflow: TextOverflow.ellipsis, style: ClubText.bodyBold),
-                      const SizedBox(height: 4),
-                      if (item.isPackage)
-                        Text(item.size.labelKey.tr(), style: ClubText.small)
-                      else
-                        _MiniStepper(
-                          value: item.quantity,
-                          max: item.maxQuantity,
-                          enabled: !locked,
-                          onChanged: (q) => ClubCart.setQuantity(item.key, q),
-                        ),
-                    ],
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    ClubPrice(formatPrice(item.priceFor(method)), style: ClubText.bodyBold),
-                    if (!locked)
-                      IconButton(
-                        tooltip: 'club.remove'.tr(),
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(Icons.delete_outline_rounded, color: Club.muted, size: 20),
-                        onPressed: () => ClubCart.remove(item.key),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
         ],
-      ],
+      ),
     );
   }
 }
@@ -362,7 +445,10 @@ class _MiniStepper extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       _round(Icons.remove_rounded, enabled && value > 1 ? () => onChanged(value - 1) : null, 'club.less'.tr()),
-      SizedBox(width: 30, child: Text('$value', textAlign: TextAlign.center, style: ClubText.bodyBold)),
+      SizedBox(
+        width: 30,
+        child: Text('$value', textAlign: TextAlign.center, style: ClubText.bodyBold),
+      ),
       _round(Icons.add_rounded, enabled && value < max ? () => onChanged(value + 1) : null, 'club.more'.tr()),
     ],
   );
@@ -447,7 +533,7 @@ class _MethodList extends StatelessWidget {
         if (m.$1 != 'apple_pay' || _applePay) m,
     ];
     return Material(
-      color: Club.bg,
+      color: Club.surface,
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -484,7 +570,8 @@ class _MethodList extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(child: Text('club.method.$key'.tr(), style: ClubText.bodyBold)),
-              if (_isInstallment(key)) Text('club.method.${key}Hint'.tr(), style: ClubText.small.copyWith(fontSize: 12.5)),
+              if (_isInstallment(key))
+                Text('club.method.${key}Hint'.tr(), style: ClubText.small.copyWith(fontSize: 12.5)),
               const SizedBox(width: 10),
               Icon(icon, size: 22, color: Club.muted),
             ],
@@ -564,9 +651,7 @@ class _QuickPaySheetState extends State<_QuickPaySheet> with _PayFlow {
           const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(
-                child: Text('club.quickPayTitle'.tr(), style: ClubText.h1.copyWith(fontSize: 21)),
-              ),
+              Expanded(child: Text('club.quickPayTitle'.tr(), style: ClubText.h1.copyWith(fontSize: 21))),
               ClubCircleButton(
                 icon: Icons.close_rounded,
                 background: Club.surfaceAlt,
@@ -610,9 +695,7 @@ class _QuickPaySheetState extends State<_QuickPaySheet> with _PayFlow {
               children: [
                 const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
                 const SizedBox(width: 10),
-                Expanded(
-                  child: Text('club.waitingPayment'.tr(), style: ClubText.small.copyWith(fontSize: 13)),
-                ),
+                Expanded(child: Text('club.waitingPayment'.tr(), style: ClubText.small.copyWith(fontSize: 13))),
               ],
             ),
             const SizedBox(height: 14),
@@ -836,7 +919,10 @@ class ClubPaidScreen extends StatelessWidget {
                 onPressed: () => Navigator.of(context).pushReplacement(
                   MaterialPageRoute(
                     settings: const RouteSettings(name: '/club/card'),
-                    builder: (ctx) => Theme(data: Club.theme(Theme.of(ctx)), child: ClubCardScreen(cardId: firstPackageCard)),
+                    builder: (ctx) => Theme(
+                      data: Club.theme(Theme.of(ctx)),
+                      child: ClubCardScreen(cardId: firstPackageCard),
+                    ),
                   ),
                 ),
               )
@@ -891,7 +977,10 @@ class _PaidNote extends StatelessWidget {
 
 /// زرار السلة (بعدد العناصر) للرؤوس — وهو هدف أنيميشن "طار للسلة".
 class ClubCartButton extends StatefulWidget {
-  const ClubCartButton({super.key});
+  const ClubCartButton({super.key, this.background});
+
+  /// فوق الصور (وإلا لون السطح).
+  final Color? background;
 
   @override
   State<ClubCartButton> createState() => _ClubCartButtonState();
@@ -920,6 +1009,8 @@ class _ClubCartButtonState extends State<ClubCartButton> {
         key: _key,
         icon: Icons.shopping_bag_outlined,
         tooltip: 'club.cartTitle'.tr(),
+        background: widget.background,
+        iconColor: widget.background == null ? null : Club.ink,
         badge: ClubCart.count,
         onTap: () => clubPush(context, '/club/cart', const ClubCartScreen()),
       ),
